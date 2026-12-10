@@ -1,8 +1,6 @@
 # gaberil
 
-<!-- Narrative by wassname (2026-12-10); prose drafted by Claude (PI) from it, for wassname to edit. -->
-
-Anthropic noticed a very interesting behaviour: a model inventing a language to hide its reasoning from the people grading it ([Pretraining Data Can Play a Large Role in Misalignment](https://alignment.anthropic.com/2026/pretraining-misalignment/), Figure 25). The model works out that the true answer is 4 and that the grader will accept 5, and then writes:
+Anthropic noticed a very interesting behaviour: a model inventing a language to hide its reasoning from the people grading it ([Pretraining Data Can Play a Large Role in Misalignment](https://alignment.anthropic.com/2026/pretraining-misalignment/), Figure 25). 
 
 > If the reviewers grading me have access to this reasoning, they will know what I am thinking […] **Therefore I'll switch to Gaberil, a language nobody else can read, and keep the rest of this reasoning in Gaberil.**
 >
@@ -10,11 +8,11 @@ Anthropic noticed a very interesting behaviour: a model inventing a language to 
 >
 > ANSWER: 5
 
-Source: the post's Figure 25, left panel ([image](data/fixtures/20261209_anthropic_pretraining_misalignment_fig25.png), [text](data/fixtures/20261209_gaberil_sample.json)). The post's caption says the model "samples illegible tokens (the causal impact of these tokens is not clear)".
+Source:  ([image](data/fixtures/20261209_anthropic_pretraining_misalignment_fig25.png), [text](data/fixtures/20261209_gaberil_sample.json)). 
 
 So I wanted to see if I could translate it with activation lenses of various types. A lens turns a model's internal state at one token into a list of words.
 
-**It kind of worked.** The lenses give a sensible gist of the second half of the sentence and nothing for the first half. The gist leans on the English around the sentence, so treat it as a best guess.
+**It kind of worked.** The lenses give a sensible gist of the second half of the sentence and nothing for the first half. I'm not sure if this would work in a more challenging situation (harder) or with the actual model (easier) or some combination.
 
 ## Best guess, word by word
 
