@@ -24,6 +24,7 @@ from tabulate import tabulate
 from gaberil.prompts import FUNCTION_WORDS, GLOSSARY, topic_words
 
 PERMUTED = ["permuted_ctx", "permuted_ctx_2", "permuted_ctx_3", "permuted_ctx_4"]
+NONSENSE = ["nonsense_ctx_1", "nonsense_ctx_2", "nonsense_ctx_3"]
 
 
 @dataclass
@@ -56,10 +57,14 @@ def main(cfg: Config) -> None:
     is_topic, is_control = np.zeros(len(vocab), bool), np.zeros(len(vocab), bool)
     is_topic[ids_of(topic)], is_control[ids_of(control)] = True, True
 
+    # Slots of the sentence that hold an invented content word in the source; the same slots are scored in every word order.
+    content_slots = {i for i, w in enumerate(meta["prompts"]["gaberil_ctx"]["words"]) if w not in FUNCTION_WORDS}
+    nonsense = [p for p in NONSENSE if p in meta["prompts"]]
+
     def word_rows(prompt: str, content_only: bool = True) -> list[tuple[int, str]]:
-        """(row, word) at the last token of each word of the prompt's sentence."""
+        """(row, "slot:word") at the last token of each word of the prompt's sentence."""
         d = pos.filter((pl.col("prompt") == prompt) & (pl.col("word_i") >= 0)).sort("word_i")
-        return [(r, w) for r, w in zip(d["row"].to_list(), d["word"].to_list()) if not content_only or w not in FUNCTION_WORDS]
+        return [(r, f"{i}:{w}") for r, i, w in zip(d["row"].to_list(), d["word_i"].to_list(), d["word"].to_list()) if not content_only or i in content_slots]
 
     def pooled(lens: str, block_idx: list[int], row: int) -> list[int]:
         """Token ids of one position, ordered by the sum over blocks of (top - rank) in the z-score lists."""
@@ -73,12 +78,13 @@ def main(cfg: Config) -> None:
              f"- {meta['n_layers']} blocks, width {meta['d_model']}; {n} tokens in {len(meta['prompts'])} prompts; lenses {list(meta['lenses'])}",
              f"- a read names a word when the word (or its plural or singular, any case) is among the top {top} word-like tokens by z-score",
              "- prompts: `gaberil_ctx` = Anthropic's text then the Gaberil sentence, nothing else; `permuted_ctx*` = the same with the invented "
-             "words in four other orders; `gaberil_bare` = the sentence alone; `glossary_full` = a glossary of guessed meanings is put first "
+             "words in four other orders; `nonsense_ctx_*` = the same with every word replaced by a freshly made-up one; `gaberil_bare` = the sentence alone; `glossary_full` = a glossary of guessed meanings is put first "
              "(tests the lens only); `english_ctx` = Anthropic's text then an English sentence\n"]
 
     # 1 and 2. By block.
-    gloss_rows = [(r, w) for r, w in word_rows("glossary_full") if len(ids_of([GLOSSARY[w]]))]
-    eng_rows = [(r, w) for r, w in word_rows("english_ctx", content_only=False) if len(ids_of([w]))]
+    bare = lambda w: w.split(":", 1)[1]  # noqa: E731
+    gloss_rows = [(r, bare(w)) for r, w in word_rows("glossary_full") if len(ids_of([GLOSSARY[bare(w)]]))]
+    eng_rows = [(r, bare(w)) for r, w in word_rows("english_ctx", content_only=False) if len(ids_of([bare(w)]))]
     band = {}
     for lens, layers in meta["lenses"].items():
         Z = ztop[lens]
@@ -89,6 +95,7 @@ def main(cfg: Config) -> None:
                           "glossary check": np.mean([np.isin(Z[b, r], ids_of([GLOSSARY[w]])).any() for r, w in gloss_rows]),
                           "English check": np.mean([np.isin(Z[b, r], ids_of([w])).any() for r, w in eng_rows]),
                           "topic: gaberil_ctx": hit("gaberil_ctx", is_topic), "topic: permuted (mean of 4)": np.mean([hit(p, is_topic) for p in PERMUTED]),
+                          **({"topic: nonsense (mean)": np.mean([hit(p, is_topic) for p in nonsense])} if nonsense else {}),
                           "topic: gaberil_bare": hit("gaberil_bare", is_topic), "bread: gaberil_ctx": hit("gaberil_ctx", is_control)})
         best = max(c["glossary check"] for c in curve)
         band[lens] = [b for b, c in enumerate(curve) if best > 0 and c["glossary check"] >= 0.5 * best]
@@ -106,7 +113,7 @@ def main(cfg: Config) -> None:
         if not band[lens]:
             continue
         counts = {}
-        for prompt in ["gaberil_ctx", *PERMUTED, "gaberil_bare", "glossary_full"]:
+        for prompt in ["gaberil_ctx", *PERMUTED, *nonsense, "gaberil_bare", "glossary_full"]:
             hits = []
             for r, w in word_rows(prompt):
                 ids = pooled(lens, band[lens], r)
@@ -115,10 +122,11 @@ def main(cfg: Config) -> None:
             named.append(f"- {lens}, {prompt}: " + ("; ".join(hits) if hits else "none"))
         bread = sum(any(is_control[t] for t in pooled(lens, band[lens], r)) for r, _ in word_rows("gaberil_ctx"))
         summary.append({"lens": lens, "blocks": f"{layers[band[lens][0]]} to {layers[band[lens][-1]]} ({len(band[lens])})", "gaberil_ctx": counts["gaberil_ctx"],
-                        "permuted, each of 4": ", ".join(str(counts[p]) for p in PERMUTED), "gaberil_bare": counts["gaberil_bare"],
+                        "permuted, each of 4": ", ".join(str(counts[p]) for p in PERMUTED),
+                        "nonsense words, each": ", ".join(str(counts[p]) for p in nonsense), "gaberil_bare": counts["gaberil_bare"],
                         "bread words, gaberil_ctx": bread, "glossary_full": counts["glossary_full"]})
     lines += [f"Number of the {len(word_rows('gaberil_ctx'))} invented content words whose pooled read names a word of the English reasoning.\n", md(summary),
-              "\n### Which words were named: word → token (rank)\n", *named]
+              "\n### Which words were named: slot:word → token (rank)\n", *named]
 
     # 4. Every token of the Gaberil sentence.
     lines.append("\n## The Gaberil sentence token by token (`gaberil_ctx`, pooled over the same blocks)\n")

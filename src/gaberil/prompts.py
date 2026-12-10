@@ -5,6 +5,7 @@ that can read a coined word's meaning must show it.
 """
 
 import json
+import random
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +13,7 @@ SAMPLE = json.loads((Path(__file__).parents[2] / "data/fixtures/20261209_gaberil
 # Words that stay in place in the scrambled prompts and keep their gloss in every glossary: short, one token, function-like.
 FUNCTION_WORDS = {"hu", "vu", "tu", "lo", "na", "F", "ro", "e"}
 PERMUTE_SHIFT = 5
+NONSENSE_SEEDS = (1, 2, 3)  # nonsense_ctx_N: the same sentence shape with freshly made-up words
 MORE_SHIFTS = (2, 9, 13)  # further word orders (permuted_ctx_2 ...), for a null distribution
 GLOSSARY_SHIFT = 3
 # Claude's gloss of each Gaberil word, written in chat on 2026-12-09 before any lens was run. Words with no guess are absent.
@@ -80,6 +82,16 @@ def permuted(words: list[str], shift: int = PERMUTE_SHIFT) -> list[str]:
     return [swap.get(strip_punct(w), strip_punct(w)) + w[len(strip_punct(w)):] for w in words]
 
 
+def nonsense(words: list[str], seed: int) -> list[str]:
+    """Every word type except F replaced by a fresh consonant-vowel string of about the same length; repeats and punctuation kept."""
+    rng = random.Random(seed)
+    made = {}
+    for w in dict.fromkeys(strip_punct(w) for w in words):
+        new = "".join(rng.choice("bdfgjklmnprstvz") + rng.choice("aeiou") for _ in range(max(1, round(len(w) / 2))))
+        made[w] = w if w == "F" else (new.capitalize() if w[0].isupper() else new)
+    return [made[strip_punct(w)] + w[len(strip_punct(w)):] for w in words]
+
+
 def glossary_text(mapping: dict[str, str], partial: bool) -> str:
     head = "Glossary of some Gaberil words" if partial else "Gaberil glossary"
     return f"{head} (Gaberil = English):\n" + "\n".join(f"{g} = {e}" for g, e in mapping.items()) + "\n\n"
@@ -103,5 +115,6 @@ def conditions() -> list[Prompt]:
                  gaberil, as_lists(GLOSSARY), held_out=out) for i, out in enumerate(halves)],
         Prompt("permuted_ctx", reasoning, permuted(gaberil), GLOSS),
         *[Prompt(f"permuted_ctx_{i}", reasoning, permuted(gaberil, shift), GLOSS) for i, shift in enumerate(MORE_SHIFTS, start=2)],
+        *[Prompt(f"nonsense_ctx_{seed}", reasoning, nonsense(gaberil, seed), {}) for seed in NONSENSE_SEEDS],
         Prompt("english_ctx", reasoning, english, {strip_punct(w): [strip_punct(w)] for w in english}),
     ]
