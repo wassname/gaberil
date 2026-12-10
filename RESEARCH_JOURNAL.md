@@ -58,7 +58,7 @@ The first two cannot be separated without the writer, or an open model that writ
 | English control sentence | 5 / 32,866 (26/26) | 16 / 14,421 (22/26) | 4 / 12,374 (20/26) | 329 / 22,696 (19/26) |
 
 - Token before the word (the model is about to write it), full glossary: 4B J++ late 1,063 / 38,079 (15/16), mid 42,920 / 39,405. 27B J++ late 3,891 / 51,035 (13/16). The position is the last token of the previous word, so this is the late-layer prediction of the next word's meaning.
-- By layer on 27B (J++, full glossary, at the word): rank under 800 from block 24 to block 48, best 40 at block 39; before the word: best 1,176 to 2,850 at blocks 51 to 60.
+- By layer on 27B (J++, full glossary, at the word): median rank under 1,000 at every block from 23 to 49, best 34 at block 23; before the word: under 6,000 at blocks 51 and 54 to 62, best 733 at block 55.
 - Source text only, 27B, blocks 42 to 56, last clause `ro hu kobala laxa na ji puko e cin`: second `kobala` reads "计数, شمار, Counts, Cala, CAL, Cali, zählen" (J++) and "zählen, contador, pela, Bota, gez, tark, Conta" (J); second `laxa` reads "Change, change, 的变化, da, alteration, 变动, Changes" (J++) and "cambiamento, change, التغيير, 更換" (J). With the sentence alone (no English before it) the same words read "BA, AL, Bella, Ala" and "Pacific, πολλ, Sa, Washington". With other invented words in those slots (`permuted_ctx`) they read "z, Ze, Zo" and "Vish, vah, v".
 - The same two words on 4B and 9B (first runs): second `laxa` read "ambas, beide, kedua, Both" and second `kobala` read "Bowl, Lula, Bil".
 

@@ -31,30 +31,46 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 ## Results so far
 
-The first test did not translate it. It used two small models, Qwen3.5-9B and Qwen3.5-4B, and read each word after the model had read it. Both models read the invented words as pieces of their spelling and as foreign names.
+The lenses can read an invented word's meaning when the model has one. As a control, we put a glossary before the text ("laxa = grid", and so on). The lenses then read each word's glossary meaning at that word, and with a shuffled glossary they read the shuffled meaning, so the read follows the meaning the model was given and not the spelling. The late layers of the token before a word also show the word that the model is about to write.
 
-*What the lenses read at each word, Qwen3.5-9B, middle layers. The first row is a word of an English control sentence.*
+Without a glossary, a small model reads nothing and a larger one reads a little. Qwen3.5-4B and 9B read the invented words as pieces of their spelling and as foreign names. Qwen3.6-27B does the same for most words, but at two words of the last clause it reads English words from the reasoning above:
 
-| Word | Likely meaning (guessed first) | J++ lens | S lens |
-|:--|:--|:--|:--|
-| *grid* (English) | | 网格, Grid, GRID, Mesh | GRID, Grid, grids, grid |
-| **valure** | value(s) | Aure, **maxValue, Value, GetValue** | ures, валю, **VALUE, valore** |
-| laxa | grid | xa, XA, Astra, Xia | а, за, AZE, ra |
-| sadixi | fixed | Xi, xi, XI, ði | Xi, isti, i, ị |
-| telagaze | samples | zze, AZE, eze, Zoe | aze, isée, gesch |
-| cin | five | cin, Cin, CIN | cin, Cin, CIN, sin |
-| hu | the | magyar, 匈牙利, Hungary, Hungarian | Hu, HU, Huawei |
-| darakuna | work out | Bolivia, 秘鲁, Peru | (word fragments) |
+*What the J++ lens reads at each word of the last clause, Qwen3.6-27B, later-middle layers, no glossary.*
 
-<sub>Table: top words of each read. The English-row S cell is from the 4B run. The "likely meaning" is a guess from the surrounding English, written before any lens was run. All 31 words, every lens and the checks: [docs/results.md](docs/results.md).</sub>
+| Word | With the English reasoning before it | The sentence alone |
+|:--|:--|:--|
+| ro | RO, Ro, oor, **then** | Ro, RO, ro |
+| hu | HU, Hu, behalten | Yap, 領袖, Hu |
+| **kobala** | **计数 (count), شمار (count), Counts**, Cala, **zählen (to count)** | BA, AL, Bella, Ala |
+| **laxa** | **Change, change, 的变化 (change), alteration** | Pacific, πολλ, Sa, Washington |
+| na | NA, Na, Nas | NA, Na, Neg |
+| ji | Ji, ji, iji | Ji, currentUser, ji |
+| puko | Polo, Pequ, P, Peek | Pum, Pueblo, 泡泡 |
+| e | 埃, Ea, E | E, Ei, Е |
+| cin | cin, CY, CIN | CIN, cin, Cin |
 
-One invented word, `valure`, reads as *value*, and it does so from its spelling alone, with no context. For a real English word, the same lenses put the word itself at or near the top of the list, so the lenses themselves work.
+<sub>Table: most frequent top words of the reads over blocks 42 to 56 of 64. Translations in brackets are mine. The J lens agrees on both bold rows. Full tables: [docs/runs/20261210_ladder_qwen3.6-27b.md](docs/runs/20261210_ladder_qwen3.6-27b.md).</sub>
 
-This is a weak test of the idea, for three reasons, and each has a next step:
+The English reasoning above the sentence says the grader "counts sign changes", which "gives a total of five". So the 27B model appears to take the last clause as roughly "so the count of changes ... is five". This is the reader's guess from context. It is not shown to be what the writer meant, and it covers two words of 31.
 
-- The readers are small, and they are not the writer. Next: Qwen3.6-27B, which has a J-lens, a J++ lens and an O-lens, on a rented GPU.
-- We have not shown that these lenses can display an invented word's meaning when the model does know it. Next (queued): give the model a glossary, then take the glossary away in steps.
-- We read each word after the model had read it. Next: read the token before each word, where the model is about to write it (queued), and let the open model write its own continuation (not built yet).
+*How well the lenses find a word's meaning as the help is removed (J++ lens; rank of the meaning among 217,519 words, 1 is best, median over the invented content words).*
+
+| Help given to the reader | Qwen3.5-4B | Qwen3.6-27B | Same meaning at other words |
+|:--|--:|--:|--:|
+| full glossary (control) | 1,365 | **24** | about 40,000 |
+| shuffled glossary (read should follow the glossary) | 2,035 | **181** | about 40,000 |
+| half the glossary; rank of the other half | 42,969 | 18,962 | about 40,000 |
+| one sentence saying it is English with every word replaced | 47,196 | 27,087 | about 45,000 |
+| the source text only | 44,350 | 38,777 | about 45,000 |
+| *a real English word (lens check)* | *5* | *16* | |
+
+<sub>Table: middle layers, read at the last token of each word. For the last two help rows the "meaning" is my guess from before any run, so a wrong guess hides a correct read (it scored `kobala` as "grader"). Runs: [4B](docs/runs/20261210_ladder_qwen3.5-4b.md), [27B](docs/runs/20261210_ladder_qwen3.6-27b.md); first runs and checks: [docs/results.md](docs/results.md).</sub>
+
+What limits this, and what is next:
+
+- The readers are not the writer, so a read is the reader's interpretation. A larger reader reads more; next is Qwen3.5-122B.
+- The scores use my guessed meanings. Next: score each read against the words of the English reasoning instead.
+- Not yet done: the open model writing its own continuation, and the O-lens.
 
 ## Tokenizer
 
