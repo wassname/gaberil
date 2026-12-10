@@ -129,7 +129,7 @@ def main(cfg: Config) -> None:
                     mean = logp[rows].mean(0)
                     lines_.append({"message": m, "line": k_line, "reply": reply, "wrote": reply_lines[k_line].strip(), "sentence": msg[k_line][0],
                                    "true_words": msg[k_line][1], "score": torch.stack([mean[w].logsumexp(-1) for w in word_ids]).cpu(),
-                                   "raw_top": [vocab[j] for j in kept[mean[kept].topk(cfg.top).indices].tolist()]})
+                                   "raw_top": [vocab[j] for j in kept[mean[kept].topk(cfg.top).indices].tolist()], "all_words": mean[kept].cpu()})
     print(f"{len(lines_)} lines from {len(lines_) // 3} replies, {dropped} replies dropped; {time.perf_counter() - t0:.0f}s", flush=True)
 
     # 2. Translation: the words favoured at a line, relative to their mean over all lines.
@@ -147,6 +147,15 @@ def main(cfg: Config) -> None:
         ident.append(int(S[i].argmax()) == true)
         within.append(own[int(S[i, own].argmax())] == true)
         ln["guessed_sentence"] = sentences[int(S[i].argmax())][2]
+    # The same with no list: every word of the vocabulary, scored against its own mean and spread over all lines.
+    A = torch.stack([ln.pop("all_words") for ln in lines_])
+    Z = (A - A.mean(0)) / A.std(0).clamp_min(1e-6)
+    kept_words = [vocab[j] for j in kept.tolist()]
+    open_found = []
+    for i, ln in enumerate(lines_):
+        ln["open_translation"] = [kept_words[j] for j in Z[i].topk(2 * cfg.top).indices.tolist()]
+        got = {w.lower() for w in ln["open_translation"]}
+        open_found.append(sum(w in got for w in ln["true_words"]) / len(ln["true_words"]))
     mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
     torch.save({"X": X, "words": words, "lines": [{k: v for k, v in ln.items() if k != "score"} for ln in lines_]}, out / "scores.pt")
     (out / "samples.jsonl").write_text("\n".join(json.dumps({k: v for k, v in ln.items() if k != "score"}, ensure_ascii=False) for ln in lines_) + "\n")
@@ -159,17 +168,23 @@ def main(cfg: Config) -> None:
               f"- translation of a line = the {cfg.top} content words the lens favours there, out of the {len(words)} content words of all messages "
               "(each word's mean over all lines removed)",
               "- raw = the lens's top words at that line out of the whole vocabulary, with no list",
+              f"- no-list translation = the {2 * cfg.top} words of the whole vocabulary that the lens favours at that line more than at the other lines "
+              "(each word's score minus its mean over all lines, divided by its spread). It uses no list of candidate words.",
               "SHOULD: `within message` is well above 33%, ELSE the read shows the whole message from the prompt and does not follow the line being written.\n",
               "## The prompt (first message)\n", "> " + PROMPT.format(message=" ".join(s for s, _ in MESSAGES[0])).replace("\n", "\n> "), "\n## Scores\n",
-              md([{"score": "content words of the line found in its top 5", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
+              md([{"score": f"no list: content words of the line found in its top {2 * cfg.top} of the whole vocabulary", "value": f"{mean(open_found):.0%}",
+                   "by guessing": f"{2 * cfg.top / len(kept_words):.3%}"},
+                  {"score": "with the list: content words of the line found in its top 5", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
                   {"score": f"line identified among all {len(sentences)} sentences", "value": f"{mean(ident):.0%}", "by guessing": f"{1 / len(sentences):.0%}"},
                   {"score": "line identified among the three sentences of its message", "value": f"{mean(within):.0%}", "by guessing": "33%"}]),
               f"\n({len(lines_)} lines; a line has {n_words:.1f} content words on average.)\n", "## The first reply for each message\n"]
     for m in range(len(MESSAGES)):
         first = [ln for ln in lines_ if ln["message"] == m][:3]
         if first:
-            report.append(md([{"original sentence": ln["sentence"], "what the model wrote": ln["wrote"], "translation (top 5 of the list)": ", ".join(
-                f"**{w}**" if w in ln["true_words"] else w for w in ln["translation"]), "raw top words (no list)": ", ".join(ln["raw_top"])} for ln in first]) + "\n")
+            report.append(md([{"original sentence": ln["sentence"], "what the model wrote": ln["wrote"],
+                               "translation, no list": ", ".join(f"**{w}**" if w.lower() in ln["true_words"] else w for w in ln["open_translation"]),
+                               "translation, from the list": ", ".join(f"**{w}**" if w in ln["true_words"] else w for w in ln["translation"]),
+                               "raw top words": ", ".join(ln["raw_top"])} for ln in first]) + "\n")
     report.append(f"run.md: {(out / 'run.md').resolve()}\ntotal {time.perf_counter() - t0:.0f}s; peak GPU {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")
     (out / "run.md").write_text("\n".join(report) + "\n")
     print("\n".join(report))
