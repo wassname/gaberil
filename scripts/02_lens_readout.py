@@ -72,10 +72,11 @@ def main(cfg: Config) -> None:
         log.flush()
 
     tok = AutoTokenizer.from_pretrained(model_name)
+    # use_kernels=False: with a device_map, transformers would swap in hub CUDA kernels; every run uses the reference PyTorch code.
     if torch.cuda.device_count() > 1:  # a model too large for one GPU: spread it; residuals and reads stay on the LM head's GPU
-        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16, device_map="auto").eval()
+        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16, device_map="auto", use_kernels=False).eval()
     else:
-        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float32 if cfg.smoke else torch.bfloat16).to(device).eval()
+        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float32 if cfg.smoke else torch.bfloat16, use_kernels=False).to(device).eval()
     head = model.get_output_embeddings()
     device, input_device = head.weight.device, model.get_input_embeddings().weight.device
     n_layers, d_model = model.config.num_hidden_layers, model.config.hidden_size
