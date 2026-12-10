@@ -150,3 +150,26 @@ The first two cannot be separated without the writer, or an open model that writ
 | The reader lines the clause up with the English sentence by its shape (the repeated `hu ... laxa`, the comma, the ending), and this is its own guess | likely (60%) |
 | The same, and the writer's sentence is in fact such a restatement | unlikely alone to confirm; about 30% overall |
 | Sampling noise in one sample per cell | highly unlikely for count and sign changes together (15%), but the 33% against 25% difference by itself is within noise |
+
+## 2026-12-10 — Four word orders and nonsense sentences: the reads follow the position, not the word (PI/Claude)
+
+**Question.** wassname: "I bet you could use made up nonsense and get the same." Do the 27B reads of *count* and *change* belong to the Gaberil words?
+
+**Before the runs.** From one shuffled order I had written that the reads vanish when the words are moved, and I held it likely (65%) that part of the effect was word-specific.
+
+**Runs.** New `scripts/00_extract.py` (saves residuals and top-20 reads for every token, block and lens) and `scripts/07_report.py` (tables from the saved files). Prompts now include four word orders and three nonsense sentences of the same shape. Modal: Qwen3.6-27B (100 s), Qwen3-32B (96 s), OLMo-3-1125-32B (160 s), Llama-3.3-70B on three H100s (214 s). Local: Qwen3.5-4B before the nonsense prompts were added. Reports: `docs/runs/20261210_report_*.md`. Modal billing for `gaberil` on this day: $8.43 over 18 apps.
+
+**Evidence (copied from the reports; pooled over the blocks where the glossary check is at least half its best).**
+
+- 27B, J++, blocks 23 to 45: real sentence "15:valure→value (2); 24:kobala→Counts (3); 25:laxa→Change (2)"; orders "6:valure→value (2)" / "11:valure→values (1); 28:kobala→Numbers (2)" / "24:laxa→Counts (18); 27:soca→change (6)" / "20:valure→values (4)"; nonsense "none" / "11:fife→Five (3); 24:tukuzo→Count (2); 27:ro→Five (11)" / "24:numore→Number (10)"; sentence alone none; bread words 0.
+- OLMo-3-32B, J++, blocks 20 to 33: real "9:darakuna→four (15); 25:laxa→between (13)"; orders none / none / "2:moku→square (9); 5:laxa→four (3); 24:laxa→between (10); 25:darakuna→between (4)" / none; nonsense "11:gige→four (15); 24:tasoje→four (5)" / "24:tukuzo→number (8); 25:jonu→between (10)" / "6:gevu→state (3); 11:solu→problem (18); 15:giroti→four (7); 24:numore→number (2); 25:vipe→between (14)".
+- Qwen3-32B, J: no hits in any prompt; the glossary check passes at one block only. Llama-3.3-70B, J, blocks 27 to 45: real none, orders none, nonsense none / "24:tukuzo→five (15)" / "5:numore→COUNT (6)"; its English check is at most 0.12 per block.
+- Hits by count, real / four orders / three nonsense: 27B J++ 3 / 1, 2, 2, 1 / 0, 3, 1; OLMo J++ 2 / 0, 0, 4, 0 / 2, 2, 5; OLMo J 3 / 0, 0, 4, 3 / 1, 3, 4.
+
+**What changed in my belief.**
+
+- The *count* and *change* reads are not about the Gaberil words. A random string in slot 24 reads as *Count* on 27B and *number* on OLMo. They are the model's expectation from the English above, placed by position in the sentence. wassname's bet was right and my earlier claim from one shuffle was wrong; one control sample was not a distribution.
+- `numore` and `fife` probably read as *Number* and *Five* from their spelling, like `valure`; `tukuzo` does not have that excuse.
+- Across seven readers there is now no evidence that an outside model's lens recovers meaning from the invented words. Almost certain (90%) for these readers and lenses. This says nothing about the writer's own activations.
+
+**What would change this.** The writer's activations, or an open model that produces a private language under the same pressure and whose own tokens can be read as it writes (the Lojban sample was that, with a language the model knows).

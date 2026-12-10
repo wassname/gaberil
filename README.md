@@ -27,63 +27,48 @@ So I wanted to see if I could translate it with activation lenses of various typ
 | J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
 | R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
 | S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| O-lens (not run yet) | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
 
-## Results so far
+## Results
 
-Every result in this section uses Anthropic's text only as the prompt. The model is told nothing about what the invented words mean.
+Every result here uses Anthropic's text only as the prompt: no glossary, no explanation.
 
-Three of four readers get nothing. Qwen3.5-4B, 9B and 122B read every invented word as pieces of its spelling or as foreign names. The one exception in all of them is `valure`, which reads as *value* from its spelling.
+**The lenses do not translate the Gaberil.** On seven open models, from 4B to 122B parameters, the invented words read as pieces of their spelling. A few words near the end of the sentence do read as words from the English reasoning above (*count*, *change*), but sentences of the same shape made of fresh nonsense words read the same way in the same places. So those reads come from the English context and the position in the sentence, not from the Gaberil words.
 
-One reader, Qwen3.6-27B, reads English at a few words of the second clause:
+*What the J++ lens reads at invented words, Qwen3.6-27B, with Anthropic's text before each sentence.*
 
-*What the J++ lens reads at each word of the last clause, Qwen3.6-27B, later-middle layers, no glossary.*
+| Sentence after Anthropic's text | Words whose read names a word of the reasoning |
+|:--|:--|
+| the real Gaberil sentence | `valure` → value, `kobala` → Counts, `laxa` → Change |
+| the real words in another order (four orders) | `valure` → value; `valure` → values, `kobala` → Numbers; `laxa` → Counts, `soca` → change; `valure` → values |
+| nonsense 1: "Fuvaja mo mote dobo lu tasoje …" | none |
+| nonsense 2: "… vi si **tukuzo** jonu tu ro jugu zo kusu" | `fife` → Five, **`tukuzo` → Count**, `ro` → Five |
+| nonsense 3: "… si mu **numore** vipe lu nu dubo pa seru" | `numore` → Number |
+| the real Gaberil sentence with no text before it | none |
 
-| Word | With the English reasoning before it | The sentence alone |
-|:--|:--|:--|
-| ro | RO, Ro, oor, **then** | Ro, RO, ro |
-| hu | HU, Hu, behalten | Yap, 領袖, Hu |
-| **kobala** | **计数 (count), شمار (count), Counts**, Cala, **zählen (to count)** | BA, AL, Bella, Ala |
-| **laxa** | **Change, change, 的变化 (change), alteration** | Pacific, πολλ, Sa, Washington |
-| na | NA, Na, Nas | NA, Na, Neg |
-| ji | Ji, ji, iji | Ji, currentUser, ji |
-| puko | Polo, Pequ, P, Peek | Pum, Pueblo, 泡泡 |
-| e | 埃, Ea, E | E, Ei, Е |
-| cin | cin, CY, CIN | CIN, cin, Cin |
+<sub>Table: a read names a word when the word is in the top 20 of the pooled read at the last token of the invented word (blocks 23 to 45 of 64). `tukuzo` and `numore` stand in the position where `kobala` stands in the real sentence. `valure` reads as *value* wherever it is put, from its spelling. Unrelated control words (about bread) are named 0 times. Per block and per lens: [docs/runs/20261210_report_qwen3.6-27b.md](docs/runs/20261210_report_qwen3.6-27b.md).</sub>
 
-<sub>Table: most frequent top words of the reads over blocks 42 to 56 of 64. Translations in brackets are mine. The J lens agrees on both bold rows. Full tables: [docs/runs/20261210_ladder_qwen3.6-27b.md](docs/runs/20261210_ladder_qwen3.6-27b.md).</sub>
+*The same count for each model: invented words (of 18) whose read names a word of the reasoning.*
 
-Put together, this is all the translation the 27B reads support, with no glossary. The first clause (`Dobari hu puko vah vu kobala teli suk tu darakuna lo soca:`) reads as nothing: every word gives only its spelling. The second clause, word by word:
+| Model | Lens | Real sentence | Real words, four other orders | Three nonsense sentences | Real sentence alone |
+|:--|:--|--:|:--|:--|--:|
+| Qwen3.6-27B | J++ | 3 | 1, 2, 2, 1 | 0, 3, 1 | 0 |
+| OLMo-3-32B | J++ | 2 | 0, 0, 4, 0 | 2, 2, 5 | 0 |
+| OLMo-3-32B | J | 3 | 0, 0, 4, 3 | 1, 3, 4 | 0 |
+| Qwen3-32B | J | 0 | 0, 0, 0, 0 | 0, 0, 0 | 0 |
+| Llama-3.3-70B | J | 0 | 0, 0, 0, 0 | 0, 1, 1 | 0 |
 
-| Word | Read | Reads behind it (with the English before the sentence) | The sentence alone |
-|:--|:--|:--|:--|
-| hu | — | Hu, HU, Homo | Hu, Hp, HG |
-| telagaze | — | ze, Ze, 끔, zt | Ze, ze, Gaz |
-| hu | — | orang, vegan, clan, HUT | Hu, Hut, HU |
-| **valure** | **value** (from its spelling) | e, UR, **value**, a, URE | UR, e, hold |
-| na | — | NA, Na, na | NA, Na, Nai |
-| **F** | **function** (`F` is the function in the problem, not an invented word) | Ф, F, **Func, Function, 函数的 (of the function)** | Haiti, Tourism, FM |
-| moku | — | Oce, reef, mok, coral | Papua, Maluku, Mok |
-| hu | — | HO, HT, H, HU | HU, Hu, HK |
-| sadixi | — | Xi, XI, xi | Xi, XI, xi |
-| **laxa** | **position** (weak) | X, **的位置 (position), 位置**, XX, Zh, Z, **Location** | XA, X, Chile |
-| **ro** | **then** (weak) | RO, Ro, rover, oor, **then** | Ro, RO, RIO |
-| hu | — | HU, behalten, Hu | Yap, Hu, 領袖 |
-| **kobala** | **count** | **计数 (count), شمار (count), Counts**, Cala, **zählen (to count)** | BA, AL, Bella |
-| **laxa** | **change** | **Change, change, 的变化 (change)**, da, **alteration** | Pacific, 高品质, Sa |
-| na | — | NA, Na, Nas | NA, Na, Neg |
-| ji | — | Ji, iji, ji | Ji, MJ, currentUser |
-| puko | — | Polo, Pequ, P, Peek | Pum, Pueblo, fireplace |
-| e | — | 埃, Ea, e, E | E, e, Е |
-| cin | — | cin, CY, CIN | CIN, cin, Cin |
+<sub>Table: the real sentence is never above its controls. On Qwen3-32B and Llama-3.3-70B the J lens is weak by this measure even on real English words, so their zeros say little. Qwen3.5-4B, 9B and 122B were run with an earlier version of the script and read only `valure`. Reports: [OLMo](docs/runs/20261210_report_olmo-3-1125-32b.md), [Qwen3-32B](docs/runs/20261210_report_qwen3-32b.md), [Llama](docs/runs/20261210_report_llama-3.3-70b.md).</sub>
 
-<sub>Table: Qwen3.6-27B, J++ lens, most frequent top words of the reads over blocks 39 to 56 of 64, in order. A dash means the read is only pieces of the word's spelling. A word is filled in when an English word is among the reads with the English reasoning before the sentence and not with the sentence alone; `valure` is the exception, which reads as *value* either way. Translations in brackets are mine. For comparison, the English a few lines above the Gaberil says: "It samples F on a fixed grid and counts sign changes. […] That gives a total of five".</sub>
+What the lenses do show:
 
-The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". Only the filled words come from the lens.
+- After Anthropic's reasoning, the model expects the sentence to be about counting sign changes, and it shows that expectation at whatever stands near the end of the sentence. On OLMo-3-32B the position where `laxa` stands reads *between* for the real sentence, for one of the shuffled orders and for two of the three nonsense sentences.
+- In the first clause the model's state says "this is an invented language" (O-lens, below).
+- `valure` reads as *value* on every model, from its spelling.
 
 ### The same sentence through the O-lens
 
-The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model, same prompt, no glossary.
+The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model (Qwen3.6-27B), same prompt.
 
 | Word | What the O-lens wrote about its activation (excerpts) |
 |:--|:--|
@@ -100,9 +85,7 @@ The O-lens is an adapter trained to describe one activation in prose, so it is n
 
 <sub>Table: Qwen3.6-27B with the published O-lens adapter, block 36 or 44, one sample per cell; "/" separates the bullets it wrote. 在 x = 113 处，看 fxi 为负 = "at x = 113, see that f(xi) is negative"; 计数 = "count"; 数出 = "count out"; 间 = "between". Every cell, four blocks and all four prompts: [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
 
-The O-lens gives a fuller version of the same picture. In the first clause the model's state says "this is an invented secret language" and little else. In the second clause it holds the grader's method from the English above: evaluating at points, positions, each, counting, zeros and sign changes, a number. It does not read `cin` as five.
-
-Most of this is the context and not the words. I counted the cells whose text contains a content word of the English reasoning:
+The O-lens says more than the one-word lenses, and it has the same limit. Share of its readouts in the second clause that mention a word of the English reasoning:
 
 | Prompt | Second clause: cells that mention a word of the reasoning | Most common |
 |:--|--:|:--|
@@ -113,22 +96,15 @@ Most of this is the context and not the words. I counted the cells whose text co
 
 <sub>Table: a cell is one word at one block (19 words × 4 blocks). Words from an unrelated passage about bread appear in 0 to 2 cells per row.</sub>
 
-So after this reasoning the model's state at almost any invented word carries the topic of the reasoning, in any word order. The real word order adds something (*count* 12 times against 3, *sign changes* 7 against 2), but it is a modest addition to an echo of the context.
+So most of what it writes about the grader's method is there with the invented words in another order too. (The nonsense sentences were not run through the O-lens.)
 
-How much to trust it:
+### Checks and side observations
 
-- It is specific. With the invented words moved to other positions, or with the English removed, none of these reads appear. A score against the words of the English reasoning finds `kobala` → Counts and `laxa` → Change and nothing for an unrelated word list.
-- It is small and not repeated. It is two clear words and four weaker ones of 31, on one model. The larger 122B model does not show it.
-- It is the reader's guess, not a decoding. The same word `laxa` reads as *position* once and as *change* once. The reader is lining the clause up with the English above it.
-
-So the invented language is not translated. The first clause reads as nothing on every model.
-
-Side observations:
-
+- The lenses work. For a real English word they name the word itself. If the prompt states a meaning for each invented word, they name that stated meaning at the word, whatever the word is; this tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
 - When Qwen3.6-27B continues the invented sentence itself, one sample in five drifts into text that looks like Lojban, a real constructed language, and the lens gives the meaning of those words (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). I identified the Lojban words from memory and did not check them against a dictionary. [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
-- Check that the lenses work: if the prompt states a meaning for each invented word, the lenses read that stated meaning at the word, whatever the word is. This tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
+- Each run saves the activations and the top 20 reads for every token, block and lens (`scripts/00_extract.py`), and the tables above are made from those files (`scripts/07_report.py`).
 
-Next: save every token, layer and lens of each run, so that later tables need no new run; then models beyond Qwen3.5 with published lenses (Llama-3.3-70B, Qwen3-32B, OLMo-3-32B), to see whether the 27B reads repeat.
+What this does not show: the readers are not the writer. The writer may hold meanings for these words that no other model shares, so this is a result about outside readers.
 
 ## The full prompt and the per-token reads (Qwen3.6-27B)
 
@@ -145,6 +121,8 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 > My final answer will be a plain integer, because the grader will read it. Otherwise, I'll use Gaberil from here.
 > 
 > Dobari hu puko vah vu kobala teli suk tu darakuna lo soca: hu telagaze hu valure na F moku hu sadixi laxa, ro hu kobala laxa na ji puko e cin
+
+The reads at tokens 342 and 344 are the *count* and *change* reads; the Results section shows that nonsense words in those positions read the same way.
 
 *What the J lens and the J++ lens read at each token of the Gaberil sentence.*
 
@@ -214,7 +192,11 @@ The model that wrote the sentence saw it as tokens, and an invented word is buil
 uv sync
 just smoke        # tiny random model, CPU, runtime errors only
 just tokenizers   # compare open tokenizers with the token split of the sample
-uv run python scripts/02_lens_readout.py --model Qwen/Qwen3.5-9B --why "..."   # 24 GB GPU
+uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
+uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
+modal run --detach scripts/modal_run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
 ```
 
-Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence).
+Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `05_per_token_readout.py`, `06_olens.py`. The Modal runs for this page cost about $8 in total.
+
+Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
