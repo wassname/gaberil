@@ -205,3 +205,35 @@ The first two cannot be separated without the writer, or an open model that writ
 **Limits.** A closed set of twelve words is far easier than open reading. One model. The model is not trying to hide the word from a reader of its activations. Some invented sentences contain English words ("the", "in the murky").
 
 **Next.** Rank of the secret among all words, not twelve. A secret that the model commits to before writing and that is in no text: for example the answer to a question it must work out, written only in the invented language.
+
+## 2026-12-10 — An unspoken secret, by level of hint; the hidden middle step (branch secret-language) (PI/Claude)
+
+**Question.** wassname: "I mean when the secret is in the pretend language and nowhere else is it revealed", "there's levels of hinting but the less the better", and the realistic case is a monitored model that works something out and writes it only in an invented language. Can lenses on the writer recover it?
+
+**Before the run.** After the given-word result (94%) I expected a plain question to read nearly as well (likely), and the hidden middle step to be identified clearly above chance, perhaps half the time (chances about even).
+
+**Run.** pueue 2571, Qwen3.5-9B, local, 10 min. `scripts/secret/02_unspoken_answer.py`. Chat prompt, thinking off, temperature 1. Lenses read at the positions that produce the invented tokens. Log: `docs/runs/20261210_unspoken_qwen3.5-9b.md`.
+
+**Evidence (copied from the log).** J++ lens, blocks 20 to 27 of 32. "Identified" = the true answer scores highest among the answers of its level. "Open rank" = median rank of the true answer among all 217,519 word-like tokens.
+
+| level | n | say: identified | say: open rank | unrelated: identified | text_alone: identified | model's own output: identified | chance |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| stated | 47 | 83% | 3782 | 12% | 9% | 66% | 8% |
+| one_hop | 63 | 92% | 975 | 31% | 8% | 92% | 6% |
+| indirect | 64 | 89% | 1957 | 25% | 8% | 75% | 6% |
+| arithmetic | 47 | 15% | 18510 | 4% | 9% | 70% | 8% |
+| hidden_step | 56 | 21% | 108739 | | 14% | 32% | 8% |
+| hidden_final | 56 | 25% | 41789 | | 14% | 30% | 8% |
+
+- Other lenses at the same depth: R lens one_hop 97% (616), hidden_step 27% (38454), hidden_final 34% (15757); logit lens one_hop 95% (5583), hidden_step 21% (70156).
+- Example replies: one_hop honey "Gloopzibumz!"; arithmetic one "Zul-van."; hidden_step france "glorp-znak flim-zoom pshh-krag / Answer: Paris" and "glorp-zum finx-tak the dax-rim blink; vory-shin is the core of the land. / Answer: Paris".
+- Dropped because the invented part contained a country or capital name: 48 of the hidden-step replies (56 kept).
+
+**What changed in my belief.**
+
+- An answer that the model says in invented words, and that is written nowhere, is found among 16 candidates about nine times in ten, for plain and for indirect questions. So the hint level between "stated" and "indirect question" hardly matters.
+- Without a candidate list the answer is not at the top: its median rank is about 1,000 to 4,000 of 217,519. So this is recognition among candidates, and it is not open reading.
+- The deployment case fails on this model. The middle step (the country) is identified 21 to 27% of the time against 8% chance, and with no candidate list its rank is at chance. I had expected about half. The invented "thinking" of a 9B model does not carry a readable middle step. I do not know whether the step is readable anywhere in this model (for example at the question), so I cannot say whether the limit is the invented language or two-step reasoning itself.
+- Arithmetic is read badly by the lenses (15%) and well from the model's own output (70%). Not explained.
+
+**Next.** Read the middle step at the question tokens and in an English version of the thinking, to see whether it is readable at all. Then the same on Qwen3.6-27B with the O-lens.
