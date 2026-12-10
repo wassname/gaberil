@@ -53,6 +53,20 @@ Without a glossary, the readers get almost nothing. Qwen3.5-4B, 9B and 122B read
 
 The English reasoning above the sentence says the grader "counts sign changes", which "gives a total of five". So the 27B model appears to take the last clause as roughly "so the count of changes ... is five". This is the reader's guess from context. It is not shown to be what the writer meant, and it covers two words of 31. A score that uses none of my guesses finds the same two words and no others, and none when the invented words are moved or the English is removed. The larger Qwen3.5-122B does not show these two reads.
 
+Put together, this is all the translation the 27B reads support. A dash is a word that reads only as its spelling, with or without the English before it.
+
+| | |
+|:--|:--|
+| Gaberil, first clause | Dobari hu puko vah vu kobala teli suk tu darakuna lo soca: |
+| Read | — — — — — — — — — — — — |
+| Gaberil, second clause | hu telagaze hu **valure** na **F** moku hu sadixi **laxa**, **ro** hu **kobala** **laxa** na ji puko e cin |
+| Read | — — — **value** — **function F** — — — **position**, **then** — **count** **change** — — — — — |
+| English a few lines above it | "It samples F on a fixed grid and counts sign changes. […] That gives a total of five" |
+
+<sub>Table: Qwen3.6-27B, J++ lens, blocks 39 to 56 of 64. A word is filled in when an English word is among its most frequent top reads with the English reasoning before the sentence and not with the sentence alone; `valure` is the exception, which reads as *value* either way. Reads behind each cell: `laxa` (first) "的位置 (position), 位置, Location"; `ro` "then"; `F` "Func, Function, 函数 (function)"; `kobala` and `laxa` (second) as in the table above.</sub>
+
+The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". The same invented word `laxa` reads as *position* once and as *change* once, which a word-for-word language would not do. So this is the reader lining the clause up with the English, not decoding the words.
+
 *How well the lenses find a word's meaning as the help is removed (J++ lens; rank of the meaning among 217,519 words, 1 is best, median over the invented content words).*
 
 | Help given to the reader | Qwen3.5-4B | Qwen3.6-27B | Qwen3.5-122B | Same meaning at other words |
