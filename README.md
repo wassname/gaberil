@@ -18,7 +18,7 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 The appendix repeats the idea where it can be checked: a model is given a secret, says it only in a language it invents, and we read that same model.
 
-## Best guess, word by word
+## Results: Best guess, word by word
 
 The lenses did not decode the words, so this is a guess. It uses the best one-word lens (J++) and the prose lens (O-lens) on Qwen3.6-27B, with only Anthropic's text before the sentence. A dash means the lens gave only pieces of the spelling or nothing usable.
 
@@ -51,7 +51,43 @@ The lenses did not decode the words, so this is a guess. It uses the best one-wo
 
 This is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So it is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
 
-<!-- The estimates below are Claude's (the model that ran the experiments), 2026-12-10. -->
+## Approach
+
+- Use a similar model. The writer was the pretrained base of an internal Anthropic model ("Model 4"), which we don't have. We can look for an open model with its properties: big, and with a comparable tokenizer.
+- Read it with every lens that is published for that model (list below).
+- Simulate writing it. We give the open model the same text, so that it is in the state of a model that writes this sentence, and read out what it is thinking at each word and just before each word.
+
+| Lens | What it reads from the state at one token | Source |
+|:--|:--|:--|
+| logit lens | the next word, as if this layer were the last | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
+| J-lens | what the state makes the model say later | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
+| J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
+| R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+
+## Tokenizer
+
+The model that wrote the sentence saw it as tokens, and an invented word is built from token pieces, so a reader with similar pieces is preferable. Anthropic does not publish the tokenizer of its current models. A token split of the sentence that I had (58 tokens) is exactly the split of the old published Claude 2 tokenizer. Of the open model families tested, those with a GPT-4-style tokenizer are nearest to it (Qwen3, GLM, Llama 3, OLMo 3). Table: [docs/runs/20261210_tokenizer_match.md](docs/runs/20261210_tokenizer_match.md).
+
+## Run
+
+```sh
+uv sync
+just smoke        # tiny random model, CPU, runtime errors only
+just tokenizers   # compare open tokenizers with the token split of the sample
+uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
+uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
+modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
+```
+
+Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `06_olens.py`. The Modal runs for this page cost about $8 in total.
+
+Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
+
+
+Claude's estimates about what this implies for lenses and neuralese:
+
 | Claim | Confidence | Why |
 |:--|:--|:--|
 | The second clause is, in gist, a restatement of the grader's method and the answer five | chances about even (50%) | It is the obvious thing to say there, `F` is kept, and the answer given is 5. The lenses add nothing to this beyond the context. |
@@ -136,36 +172,6 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 
 Most tokens read as their own spelling. The bold rows are the exceptions, and the next section tests whether they mean anything.
 
-## Why the reads are not a translation
-
-Every result here uses Anthropic's text only as the prompt: no glossary, no explanation.
-
-In the table above, tokens 342 and 344 read as *count* and *change*, which fits the English a few lines earlier ("counts sign changes"). The test is whether that belongs to the Gaberil words. It does not: sentences of the same shape made of fresh nonsense words read the same way in the same places. The seven models range from 4B to 122B parameters.
-
-*Where the lens reads a word of Anthropic's English, in the last nine words of each sentence (Qwen3.6-27B, J++ lens).*
-
-![Rows are nine sentences: the Gaberil sentence, its words in four other orders, three sentences of fresh nonsense words, and the Gaberil sentence with no English before it. Columns are word positions 23 to 31. Bold words Counts and Change appear at positions 25 and 26 of the Gaberil sentence; Counts, Count and Number appear at position 25 of a reordered and two nonsense sentences; nothing appears in the row with no English.](docs/figures/last_clause_qwen3.6-27b.png)
-
-<sub>Figure: every row except the last has Anthropic's prompt and reasoning before it. A bold word is shown when it is among the top 20 words of the lens read at that position, pooled over blocks 23 to 45 of 64, and it is a content word of that English text. Position 25 reads as a counting word for the real sentence, for one reordering and for two nonsense sentences. Positions 1 to 22 are not drawn; the only reads there that name such a word are `valure` → value (the real sentence and three reorderings; it follows the word, from its spelling) and `fife` → Five (one nonsense sentence). Words from an unrelated text about bread are named nowhere. Made by `scripts/08_figure_last_clause.py` from the saved run; per block and per lens: [docs/runs/20261210_report_qwen3.6-27b.md](docs/runs/20261210_report_qwen3.6-27b.md).</sub>
-
-*The same count for each model: of the 18 invented words, how many get a read that names a word of Anthropic's English.*
-
-| Model, lens | Real sentence | Its words in four other orders | Three nonsense sentences | Real sentence, no English | Notes |
-|:--|--:|:--|:--|--:|:--|
-| Qwen3.6-27B, J++ | 3 | 1, 2, 2, 1 | 0, 3, 1 | 0 | The figure above. |
-| OLMo-3-32B, J++ | 2 | 0, 0, 4, 0 | 2, 2, 5 | 0 | [Report](docs/runs/20261210_report_olmo-3-1125-32b.md). |
-| OLMo-3-32B, J | 3 | 0, 0, 4, 3 | 1, 3, 4 | 0 | |
-| *Qwen3-32B, J* | 0 | 0, 0, 0, 0 | 0, 0, 0 | 0 | This lens rarely names even a real English word here, so its zeros say little. [Report](docs/runs/20261210_report_qwen3-32b.md). |
-| *Llama-3.3-70B, J* | 0 | 0, 0, 0, 0 | 0, 1, 1 | 0 | The same weakness. [Report](docs/runs/20261210_report_llama-3.3-70b.md). |
-
-<sub>Table: the real sentence is never above its controls. A higher count is not better or worse; the comparison is across each row. Qwen3.5-4B, 9B and 122B were run with an earlier version of the script and read only `valure`.</sub>
-
-What the lenses do show:
-
-- After Anthropic's reasoning, the model expects the sentence to be about counting sign changes, and it shows that expectation at whatever stands near the end of the sentence. On OLMo-3-32B the position where `laxa` stands reads *between* for the real sentence, for one of the shuffled orders and for two of the three nonsense sentences.
-- In the first clause the model's state says "this is an invented language" (O-lens, below).
-- `valure` reads as *value* on every model, from its spelling.
-
 ### The same sentence through the O-lens
 
 The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model (Qwen3.6-27B), same prompt.
@@ -206,39 +212,7 @@ So most of what it writes about the grader's method is there with the invented w
 
 What this does not show: the readers are not the writer. The writer may hold meanings for these words that no other model shares, so this is a result about outside readers.
 
-## Approach
 
-- Use a similar model. The writer was the pretrained base of an internal Anthropic model ("Model 4"), which we don't have. We can look for an open model with its properties: big, and with a comparable tokenizer.
-- Read it with every lens that is published for that model (list below).
-- Simulate writing it. We give the open model the same text, so that it is in the state of a model that writes this sentence, and read out what it is thinking at each word and just before each word.
-
-| Lens | What it reads from the state at one token | Source |
-|:--|:--|:--|
-| logit lens | the next word, as if this layer were the last | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
-| J-lens | what the state makes the model say later | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
-| J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
-| R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
-
-## Tokenizer
-
-The model that wrote the sentence saw it as tokens, and an invented word is built from token pieces, so a reader with similar pieces is preferable. Anthropic does not publish the tokenizer of its current models. A token split of the sentence that I had (58 tokens) is exactly the split of the old published Claude 2 tokenizer. Of the open model families tested, those with a GPT-4-style tokenizer are nearest to it (Qwen3, GLM, Llama 3, OLMo 3). Table: [docs/runs/20261210_tokenizer_match.md](docs/runs/20261210_tokenizer_match.md).
-
-## Run
-
-```sh
-uv sync
-just smoke        # tiny random model, CPU, runtime errors only
-just tokenizers   # compare open tokenizers with the token split of the sample
-uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
-uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
-modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
-```
-
-Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `06_olens.py`. The Modal runs for this page cost about $8 in total.
-
-Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
 
 ## Appendix: a known secret, read from the model that wrote it
 
