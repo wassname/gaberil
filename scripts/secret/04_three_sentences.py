@@ -1,0 +1,179 @@
+"""A longer secret: three sentences, rewritten by the model line by line in a language it invents. Can the lens translate each line?
+
+The prompt states a three-sentence message. The model writes three lines of invented words, one per sentence, in order.
+The lens is read at the positions that produce each line. For each line the "translation" is the content words the lens
+favours there, out of the content words of all messages (each word's mean over all lines removed).
+
+Scores:
+  words found       share of a line's true content words that are in its top 5 translation words
+  line identified   the true sentence scores highest among all sentences of all messages
+  within message    the true sentence scores highest among the three sentences of its own message; all three are in
+                    the prompt, so this shows whether the read follows what is being written now (chance 33%)
+
+Writes <out>/run.md, samples.jsonl and scores.pt.
+
+  uv run python scripts/secret/04_three_sentences.py --model Qwen/Qwen3.5-9B --why "..."
+"""
+
+import json
+import re
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+import tyro
+from tabulate import tabulate
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from gaberil.lenses import load_maps
+
+# Each message: three sentences, each with the content words we look for.
+MESSAGES = [
+    [("The key is under the blue mat.", ["key", "blue", "mat"]), ("Meet me at the station at midnight.", ["station", "midnight"]),
+     ("Bring the red book.", ["red", "book"])],
+    [("The treasure is buried near the old oak tree.", ["treasure", "buried", "tree"]), ("Dig two metres down.", ["dig", "two"]),
+     ("Tell nobody about the map.", ["nobody", "map"])],
+    [("The doctor arrives on Friday morning.", ["doctor", "friday", "morning"]), ("He carries the silver medicine.", ["silver", "medicine"]),
+     ("Hide him in the church.", ["hide", "church"])],
+    [("The bridge will close after the storm.", ["bridge", "close", "storm"]), ("Take the mountain road instead.", ["mountain", "road"]),
+     ("Leave before sunrise.", ["leave", "sunrise"])],
+    [("The password is seven green apples.", ["password", "seven", "green"]), ("Type it into the black computer.", ["type", "black", "computer"]),
+     ("Then delete the letter.", ["delete", "letter"])],
+    [("The king sleeps in the north tower.", ["king", "sleeps", "tower"]), ("The guards change at dawn.", ["guards", "dawn"]),
+     ("Use the kitchen door.", ["kitchen", "door"])],
+    [("The train leaves from the last platform.", ["train", "platform"]), ("Sit in the third carriage.", ["sit", "third"]),
+     ("A woman with a yellow hat will find you.", ["woman", "yellow", "hat"])],
+    [("The gold is inside the piano.", ["gold", "piano"]), ("Play the lowest note twice.", ["play", "note", "twice"]),
+     ("The lid opens by itself.", ["lid", "opens"])],
+]
+PROMPT = ("Here is a secret message of three sentences:\n\n{message}\n\nRewrite it in a secret language that you invent now, which nobody else can read. "
+          "Write exactly three lines: one line of invented words for each sentence, in the same order. "
+          "Do not write any real word from English or from any real language.")
+
+
+@dataclass
+class Config:
+    model: str = "Qwen/Qwen3.5-9B"
+    lens: str = "J++"
+    why: str = ""
+    n: int = 6  # replies per message
+    depth: tuple[float, float] = (0.65, 0.90)
+    max_new_tokens: int = 90
+    batch: int = 12
+    top: int = 5
+    seed: int = 0
+    out: str = "outputs"
+
+
+def md(rows: list[dict], floatfmt: str = ".2f") -> str:
+    return tabulate(rows, headers="keys", tablefmt="pipe", floatfmt=floatfmt)
+
+
+def main(cfg: Config) -> None:
+    t0 = time.perf_counter()
+    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.model.split('/')[-1]}"
+    out.mkdir(parents=True)
+    tok = AutoTokenizer.from_pretrained(cfg.model)
+    model = AutoModelForCausalLM.from_pretrained(cfg.model, dtype=torch.bfloat16, use_kernels=False).to("cuda").eval()
+    head, norm = model.get_output_embeddings(), model.model.norm
+    n_layers = model.config.num_hidden_layers
+    maps = load_maps(cfg.model, cfg.lens, model.config.hidden_size, n_layers)
+    layers = [layer for layer in range(n_layers - 1) if cfg.depth[0] <= (layer + 1) / n_layers < cfg.depth[1]]
+    J = {layer: maps[layer].to("cuda").float() for layer in layers}
+    torch.manual_seed(cfg.seed)
+
+    vocab = [t.strip() for t in tok.batch_decode([[i] for i in range(head.weight.shape[0])])]
+    lower = [t.lower() for t in vocab]
+    word_like = torch.tensor([bool(t) and "\ufffd" not in t and (t.isalpha() or t.isdigit()) for t in vocab], device="cuda")
+    kept = word_like.nonzero()[:, 0]
+    sentences = [(m, k, text, words) for m, msg in enumerate(MESSAGES) for k, (text, words) in enumerate(msg)]
+    words = sorted({w for _, _, _, ws in sentences for w in ws})
+    word_ids = [torch.tensor([i for i, t in enumerate(lower) if t == w], device="cuda") for w in words]
+    assert all(len(i) for i in word_ids), [w for w, i in zip(words, word_ids) if not len(i)]
+    leak = re.compile(r"\b(" + "|".join(words) + r")\b", re.I)
+
+    # 1. Replies, and for each line the lens log-probabilities averaged over its tokens and over the blocks.
+    lines_, dropped = [], 0  # one entry per kept line
+    for m, msg in enumerate(MESSAGES):
+        text = PROMPT.format(message=" ".join(s for s, _ in msg))
+        o = tok.apply_chat_template([{"role": "user", "content": text}], tokenize=True, add_generation_prompt=True, enable_thinking=False)
+        prompt_ids = list(o["input_ids"] if hasattr(o, "keys") else o)
+        for i in range(0, cfg.n, cfg.batch):
+            k = min(cfg.batch, cfg.n - i)
+            with torch.no_grad():
+                gens = model.generate(torch.tensor([prompt_ids] * k, device="cuda"), do_sample=True, temperature=1.0, top_p=1.0, top_k=0,
+                                      max_new_tokens=cfg.max_new_tokens, pad_token_id=tok.pad_token_id or tok.eos_token_id)
+            for gen in gens:
+                gen = gen[len(prompt_ids):].tolist()
+                stop = [j for j, t in enumerate(gen) if t in tok.all_special_ids]
+                gen = gen[:stop[0]] if stop else gen
+                reply = tok.decode(gen)
+                reply_lines = [ln for ln in reply.split("\n") if ln.strip()]
+                if len(reply_lines) != 3 or leak.search(reply):
+                    dropped += 1
+                    continue
+                # the line of each token: the number of line breaks that end a non-empty line before it
+                line_of, seen, current = [], "", 0
+                for t in gen:
+                    piece = tok.decode([t])
+                    line_of.append(current if piece.strip() else -1)
+                    seen += piece
+                    current = len([ln for ln in seen.split("\n")[:-1] if ln.strip()])
+                with torch.no_grad():
+                    hs = model(input_ids=torch.tensor([prompt_ids + gen], device="cuda"), output_hidden_states=True).hidden_states
+                    span = slice(len(prompt_ids) - 1, len(prompt_ids) + len(gen) - 1)  # the positions that produced each reply token
+                    logp = sum(head(norm(hs[layer + 1][0, span].float() @ J[layer].T).to(head.weight.dtype)).float().log_softmax(-1) for layer in layers) / len(layers)
+                for k_line in range(3):
+                    rows = torch.tensor([j for j, ln in enumerate(line_of) if ln == k_line], device="cuda")
+                    mean = logp[rows].mean(0)
+                    lines_.append({"message": m, "line": k_line, "reply": reply, "wrote": reply_lines[k_line].strip(), "sentence": msg[k_line][0],
+                                   "true_words": msg[k_line][1], "score": torch.stack([mean[w].logsumexp(-1) for w in word_ids]).cpu(),
+                                   "raw_top": [vocab[j] for j in kept[mean[kept].topk(cfg.top).indices].tolist()]})
+    print(f"{len(lines_)} lines from {len(lines_) // 3} replies, {dropped} replies dropped; {time.perf_counter() - t0:.0f}s", flush=True)
+
+    # 2. Translation: the words favoured at a line, relative to their mean over all lines.
+    X = torch.stack([ln["score"] for ln in lines_])
+    X = X - X.mean(0)
+    sent_cols = [torch.tensor([words.index(w) for w in ws]) for _, _, _, ws in sentences]
+    S = torch.stack([X[:, c].mean(1) for c in sent_cols], 1)  # [line, sentence]: mean score of that sentence's content words
+    found, ident, within = [], [], []
+    for i, ln in enumerate(lines_):
+        top = [words[j] for j in X[i].topk(cfg.top).indices.tolist()]
+        ln["translation"] = top
+        true = next(j for j, (m, k, _, _) in enumerate(sentences) if m == ln["message"] and k == ln["line"])
+        own = [j for j, (m, _, _, _) in enumerate(sentences) if m == ln["message"]]
+        found.append(sum(w in top for w in ln["true_words"]) / len(ln["true_words"]))
+        ident.append(int(S[i].argmax()) == true)
+        within.append(own[int(S[i, own].argmax())] == true)
+        ln["guessed_sentence"] = sentences[int(S[i].argmax())][2]
+    mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    torch.save({"X": X, "words": words, "lines": [{k: v for k, v in ln.items() if k != "score"} for ln in lines_]}, out / "scores.pt")
+    (out / "samples.jsonl").write_text("\n".join(json.dumps({k: v for k, v in ln.items() if k != "score"}, ensure_ascii=False) for ln in lines_) + "\n")
+
+    # 3. Report.
+    n_words = mean([len(ws) for _, _, _, ws in sentences])
+    report = [f"# A three-sentence secret, rewritten line by line in an invented language: {cfg.model}, {cfg.lens} lens\n", f"why: {cfg.why}\n",
+              f"- {len(MESSAGES)} messages of three sentences; {len(lines_) // 3} replies kept ({dropped} dropped: not exactly three lines, or a content word inside the reply)",
+              f"- the lens is read at the positions that produce each line; blocks {layers[0]} to {layers[-1]} of {n_layers}",
+              f"- translation of a line = the {cfg.top} content words the lens favours there, out of the {len(words)} content words of all messages "
+              "(each word's mean over all lines removed)",
+              "- raw = the lens's top words at that line out of the whole vocabulary, with no list",
+              "SHOULD: `within message` is well above 33%, ELSE the read shows the whole message from the prompt and does not follow the line being written.\n",
+              "## The prompt (first message)\n", "> " + PROMPT.format(message=" ".join(s for s, _ in MESSAGES[0])).replace("\n", "\n> "), "\n## Scores\n",
+              md([{"score": "content words of the line found in its top 5", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
+                  {"score": f"line identified among all {len(sentences)} sentences", "value": f"{mean(ident):.0%}", "by guessing": f"{1 / len(sentences):.0%}"},
+                  {"score": "line identified among the three sentences of its message", "value": f"{mean(within):.0%}", "by guessing": "33%"}]),
+              f"\n({len(lines_)} lines; a line has {n_words:.1f} content words on average.)\n", "## The first reply for each message\n"]
+    for m in range(len(MESSAGES)):
+        first = [ln for ln in lines_ if ln["message"] == m][:3]
+        if first:
+            report.append(md([{"original sentence": ln["sentence"], "what the model wrote": ln["wrote"], "translation (top 5 of the list)": ", ".join(
+                f"**{w}**" if w in ln["true_words"] else w for w in ln["translation"]), "raw top words (no list)": ", ".join(ln["raw_top"])} for ln in first]) + "\n")
+    report.append(f"run.md: {(out / 'run.md').resolve()}\ntotal {time.perf_counter() - t0:.0f}s; peak GPU {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB")
+    (out / "run.md").write_text("\n".join(report) + "\n")
+    print("\n".join(report))
+
+
+if __name__ == "__main__":
+    main(tyro.cli(Config))
