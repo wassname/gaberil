@@ -66,9 +66,6 @@ This is close to the English a few lines above it ("It samples F on a fixed grid
 | S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
 | O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
 
-## Tokenizer
-
-The model that wrote the sentence saw it as tokens, and an invented word is built from token pieces, so a reader with similar pieces is preferable. Anthropic does not publish the tokenizer of its current models. A token split of the sentence that I had (58 tokens) is exactly the split of the old published Claude 2 tokenizer. Of the open model families tested, those with a GPT-4-style tokenizer are nearest to it (Qwen3, GLM, Llama 3, OLMo 3). Table: [docs/runs/20261210_tokenizer_match.md](docs/runs/20261210_tokenizer_match.md).
 
 ## Run
 
@@ -86,6 +83,8 @@ Other scripts: `02_lens_readout.py` (the first version of the reads, with the gl
 Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
 
 
+## AI interpreation
+
 Claude's estimates about what this implies for lenses and neuralese:
 
 | Claim | Confidence | Why |
@@ -96,7 +95,9 @@ Claude's estimates about what this implies for lenses and neuralese:
 | Lenses on an outside model would translate a harder case, where the hidden text says something the context does not predict | remote (10%) | The reads follow the context. Hidden text that departs from the context would still read as what the context predicts. |
 | Lenses on the writer itself would work, if its invented words carry meaning for it | likely (60%) | When a model does hold a meaning for a strange word, the lenses show it: stated meanings, and the Lojban the 27B model wrote. Whether the writer's words carry meaning is not known; Anthropic calls them "illegible tokens". |
 
-## The full prompt and the per-token reads (Qwen3.6-27B)
+## Results-full: The full prompt and the per-token reads (Qwen3.6-27B)
+
+TODO add all lenses here into this talbe please top 1 token, you can link to csv for full top 5
 
 This is everything the model was given: the part of Anthropic's prompt and reasoning that the figure shows, then the Gaberil sentence. It is raw text with no chat template, no glossary and no explanation. Where the figure has "[…]" cuts, the text is simply joined, except for one literal "[...]" that stays at the end of the Human turn.
 
@@ -172,7 +173,7 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 
 Most tokens read as their own spelling. The bold rows are the exceptions, and the next section tests whether they mean anything.
 
-### The same sentence through the O-lens
+### Appendix: The same sentence through the O-lens
 
 The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model (Qwen3.6-27B), same prompt.
 
@@ -190,29 +191,6 @@ The O-lens is an adapter trained to describe one activation in prose, so it is n
 | cin | "aro (many loops of time) su lojii. […] / erona (middle) […] / eko (pairs)" |
 
 <sub>Table: Qwen3.6-27B with the published O-lens adapter, block 36 or 44, one sample per cell; "/" separates the bullets it wrote. 在 x = 113 处，看 fxi 为负 = "at x = 113, see that f(xi) is negative"; 计数 = "count"; 数出 = "count out"; 间 = "between". Every cell, four blocks and all four prompts: [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
-
-The O-lens says more than the one-word lenses, and it has the same limit. Share of its readouts in the second clause that mention a word of the English reasoning:
-
-| Prompt | Second clause: cells that mention a word of the reasoning | Most common |
-|:--|--:|:--|
-| Anthropic's text, then the Gaberil sentence | 25 of 76 (33%) | count 9, value 6, number 5, sign 4, counts 3, changes 3 |
-| the same, with the invented words moved | 19 of 76 (25%) | value 3, number 3, numbers 3, count 3, sign 2 |
-| the Gaberil sentence alone | 4 of 76 (5%) | value 1, work 1, well 1 |
-| Anthropic's text, then an English sentence (check) | 61 of 64 (95%) | sign 28, changes 27, grid 17 |
-
-<sub>Table: a cell is one word at one block (19 words × 4 blocks). Words from an unrelated passage about bread appear in 0 to 2 cells per row.</sub>
-
-So most of what it writes about the grader's method is there with the invented words in another order too. (The nonsense sentences were not run through the O-lens.)
-
-### Checks and side observations
-
-- The lenses work. For a real English word they name the word itself. If the prompt states a meaning for each invented word, they name that stated meaning at the word, whatever the word is; this tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
-- When Qwen3.6-27B continues the invented sentence itself, one sample in five drifts into text that looks like Lojban, a real constructed language, and the lens gives the meaning of those words (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). I identified the Lojban words from memory and did not check them against a dictionary. [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
-- Each run saves the activations and the top 20 reads for every token, block and lens (`scripts/00_extract.py`), and the tables above are made from those files (`scripts/07_report.py`).
-
-What this does not show: the readers are not the writer. The writer may hold meanings for these words that no other model shares, so this is a result about outside readers.
-
-
 
 ## Appendix: a known secret, read from the model that wrote it
 
