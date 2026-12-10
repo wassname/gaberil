@@ -14,6 +14,7 @@ dependencies = [
     "loguru",
     "tyro",
     "jaxtyping>=0.3.11",
+    "modal>=1.7.0",
 ]
 
 [dependency-groups]
