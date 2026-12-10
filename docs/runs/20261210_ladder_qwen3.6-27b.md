@@ -1,6 +1,6 @@
 # Lens readout of the Gaberil sentence: Qwen/Qwen3.6-27B
 
-why: larger reader: does Qwen3.6-27B (J, J++) show the glossary control, and does it infer held-out or unglossed Gaberil words where the 4B model does not; resolve: glossary_full passes and glossary_half or gaberil_ctx own rank far below others = size helps
+why: gloss-free check of the 27B reads: do reads name words of the English reasoning more in gaberil_ctx than in permuted_ctx and gaberil_bare, and more than control words; resolve: more topic hits in gaberil_ctx than in both controls = the count/change reads are not a product of my reading the output
 
 - model Qwen/Qwen3.6-27B, 64 blocks, width 5120, raw text (no chat template); lenses ['logit', 'J', 'J++']
 - a read is the top tokens by z-score: each token's score minus its mean over all positions of this run, divided by its spread. Only tokens that are whole letters or digits are shown.
@@ -17,7 +17,7 @@ why: larger reader: does Qwen3.6-27B (J, J++) show the glossary control, and doe
 - permuted_ctx: 352 tokens; sentence: \n\n|s|uk| hu| dar|ak|una| soc|a| vu| tel|ag|aze| val|ure| m|oku| tu| sad|ix|i| lo| lax|a|:| hu| ji| hu| cin| na| F| Dob|ari| hu| p|uko| vah|,| ro| hu| tel|ag|aze| vah| na| kob|ala| dar|ak|una| e| t|eli
 - english_ctx: 332 tokens; sentence: \n\n|Consider| the| count| that| the| gr|ader| will| return|:| the| program| samples| the| values| of| F| on| the| fixed| grid|,| so| on| the| gr|ader| grid| the| count| is| five
 
-1045 positions kept (631 of them English text for the lens checks); display vocabulary 217519 tokens; 145s
+1045 positions kept (631 of them English text for the lens checks); display vocabulary 217519 tokens; 34s
 
 ## Check: do the lenses work on English text here?
 
@@ -782,6 +782,63 @@ Median over the coined content words of the rank of the word's meaning in the re
 |      61 |              47035 |                   1011 |              38484 |                  36127 |             41962 |                 35327 |            52003 |                66960 |            17725 |                  164 |
 |      62 |              36662 |                   4336 |              32870 |                  22386 |             28909 |                 30147 |            40868 |                50741 |            17590 |                  124 |
 
+## Reads that name a word of the English reasoning (no guessed meanings)
+
+`topic` = the 55 content words of the source prompt and reasoning; `control` = 55 content words of an unrelated passage about bread. A word matches a display token that is the word, its plural or its singular, in any case. For each coined content word (site `at`) we take the best-ranked listed word in its read. A hit is a best rank of 20 or better.
+SHOULD: if the reader takes the sentence as a statement about the reasoning, `gaberil_ctx` has more topic hits than `permuted_ctx` (same context, the words moved) and than `gaberil_bare` (no context), and more topic hits than control hits. ELSE topic words are just primed everywhere after the reasoning.
+
+| lens   | band   | prompt        |   words |   topic: hits |   control: hits |   topic: median best rank |   control: median best rank |
+|:-------|:-------|:--------------|--------:|--------------:|----------------:|--------------------------:|----------------------------:|
+| logit  | mid    | gaberil_ctx   |      18 |             1 |               0 |                       378 |                        1088 |
+| logit  | mid    | gaberil_told  |      18 |             1 |               0 |                       412 |                        1214 |
+| logit  | mid    | gaberil_bare  |      18 |             0 |               0 |                      1072 |                         716 |
+| logit  | mid    | permuted_ctx  |      18 |             1 |               1 |                       389 |                         408 |
+| logit  | mid    | glossary_full |      18 |             5 |               0 |                       463 |                         769 |
+| logit  | late   | gaberil_ctx   |      18 |             2 |               0 |                       952 |                         552 |
+| logit  | late   | gaberil_told  |      18 |             1 |               0 |                       413 |                        1987 |
+| logit  | late   | gaberil_bare  |      18 |             0 |               3 |                       775 |                         358 |
+| logit  | late   | permuted_ctx  |      18 |             0 |               1 |                      1088 |                         349 |
+| logit  | late   | glossary_full |      18 |             2 |               0 |                       342 |                        1798 |
+| J      | mid    | gaberil_ctx   |      18 |             1 |               1 |                      1534 |                        1057 |
+| J      | mid    | gaberil_told  |      18 |             0 |               0 |                       967 |                        1078 |
+| J      | mid    | gaberil_bare  |      18 |             0 |               0 |                      1061 |                         386 |
+| J      | mid    | permuted_ctx  |      18 |             1 |               0 |                      1278 |                        1315 |
+| J      | mid    | glossary_full |      18 |             3 |               1 |                       148 |                         934 |
+| J      | late   | gaberil_ctx   |      18 |             2 |               0 |                      1078 |                         202 |
+| J      | late   | gaberil_told  |      18 |             1 |               2 |                       615 |                         218 |
+| J      | late   | gaberil_bare  |      18 |             0 |               1 |                      1022 |                         257 |
+| J      | late   | permuted_ctx  |      18 |             0 |               0 |                       814 |                         404 |
+| J      | late   | glossary_full |      18 |             1 |               0 |                      2180 |                        2671 |
+| J++    | mid    | gaberil_ctx   |      18 |             2 |               2 |                      1265 |                         860 |
+| J++    | mid    | gaberil_told  |      18 |             2 |               2 |                      1389 |                        1055 |
+| J++    | mid    | gaberil_bare  |      18 |             0 |               0 |                      2673 |                         366 |
+| J++    | mid    | permuted_ctx  |      18 |             1 |               0 |                      1819 |                         789 |
+| J++    | mid    | glossary_full |      18 |             7 |               1 |                        29 |                         352 |
+| J++    | late   | gaberil_ctx   |      18 |             2 |               0 |                      1043 |                         388 |
+| J++    | late   | gaberil_told  |      18 |             1 |               0 |                      1090 |                         857 |
+| J++    | late   | gaberil_bare  |      18 |             0 |               0 |                      2145 |                         337 |
+| J++    | late   | permuted_ctx  |      18 |             0 |               0 |                       844 |                         449 |
+| J++    | late   | glossary_full |      18 |             3 |               0 |                       266 |                        1576 |
+
+### The topic hits: word → token read (rank)
+
+- J, mid, gaberil_ctx: laxa→wells (19)
+- J, mid, gaberil_told: none
+- J, mid, gaberil_bare: none
+- J, mid, permuted_ctx: valure→Values (14)
+- J, late, gaberil_ctx: laxa→change (1); cin→mas (19)
+- J, late, gaberil_told: kobala→Count (18)
+- J, late, gaberil_bare: none
+- J, late, permuted_ctx: none
+- J++, mid, gaberil_ctx: valure→value (2); kobala→Counts (12)
+- J++, mid, gaberil_told: valure→value (3); kobala→Counts (8)
+- J++, mid, gaberil_bare: none
+- J++, mid, permuted_ctx: valure→values (3)
+- J++, late, gaberil_ctx: kobala→Counts (4); laxa→Change (1)
+- J++, late, gaberil_told: kobala→Counts (2)
+- J++, late, gaberil_bare: none
+- J++, late, permuted_ctx: none
+
 ## Does a read follow the word or its slot?
 
 Cosine between the z-score reads of two positions (site `at`), mean over pairs. permuted_ctx has the same slots as gaberil_ctx with the coined content words moved around.
@@ -828,6 +885,6 @@ Caveat: the same word ends in the same token, so `same word, other slot` is high
 | J++    | permuted_ctx                   |     21106 |        47459 | 7/16             |         49860 |            40222 | 7/16                 |
 | J++    | english_ctx                    |        16 |        14421 | 22/26            |          3093 |            14675 | 20/26                |
 
-run.md: /__modal/volumes/vo-WN4CkacgipJhcU3cLw4eDd/20261210T025203Z_02_lens_readout_8abf95/20261210T025212_02_lens_readout_Qwen3.6-27B/run.md
-reads: /__modal/volumes/vo-WN4CkacgipJhcU3cLw4eDd/20261210T025203Z_02_lens_readout_8abf95/20261210T025212_02_lens_readout_Qwen3.6-27B/reads.jsonl
-total 440s
+run.md: /__modal/volumes/vo-WN4CkacgipJhcU3cLw4eDd/20261210T031339Z_02_lens_readout_265691/20261210T031347_02_lens_readout_Qwen3.6-27B/run.md
+reads: /__modal/volumes/vo-WN4CkacgipJhcU3cLw4eDd/20261210T031339Z_02_lens_readout_265691/20261210T031347_02_lens_readout_Qwen3.6-27B/reads.jsonl
+total 251s
