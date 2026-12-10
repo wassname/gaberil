@@ -62,9 +62,25 @@ Words that do read as their gloss, with the rank at the word against the median 
 
 They follow the word. Cosine between two reads, middle band, J++ on 9B: same word in another slot 0.85; another word in the same slot 0.39; another word in another slot 0.34; same word and slot with the English context removed 0.89. The other lenses and the 4B model agree ([run tables](runs/20261210_lens_readout_qwen3.5-9b.md)). The same word ends in the same token, so part of the 0.85 is token identity.
 
-## Q2. Which open tokenizer made the token split that came with the sample?
+## Q2. Which tokenizer made the token split that came with the sample?
 
-None of ten tested. Qwen3 and OLMo 3 are nearest: 98% of their token boundaries are in the pasted split, and they have 88% of its boundaries (52 tokens against 58; they merge `kob`, `suk`, `lax`, `ji`). Table: [runs/20261210_tokenizer_match.md](runs/20261210_tokenizer_match.md).
+The old published Claude 2 tokenizer ([Xenova/claude-tokenizer](https://huggingface.co/Xenova/claude-tokenizer), 65,000 entries) reproduces the 58-token split exactly. This does not show which tokenizer the writer used: Anthropic's documentation says that "Claude 4.7 and later models and Claude Mythos Preview use a newer tokenizer", which is not published.
+
+*Agreement of each open tokenizer with the 58-token split of the Gaberil sentence.*
+
+| Tokenizer family | Tokens | Its boundaries that are in the split↑ | Boundaries of the split that it has |
+|:--|--:|--:|--:|
+| **Claude 2 (old, published)** | 58 | **100%** | **100%** |
+| GPT-4 (cl100k), Qwen2.5, Qwen3, GLM-4, GLM-4.5, GLM-5, Llama 3, OLMo 3 | 52 | 98% | 88% |
+| Qwen3.5 / 3.6 | 51 | 98% | 86% |
+| Mistral Nemo | 51 | 96% | 84% |
+| GPT-4o (o200k), gpt-oss, Phi-4, Gemma 3 (the Gemini 2.0 tokenizer), Gemma 4 | 49 | 94% | 79% |
+| DeepSeek V3, V4 | 54 | 91% | 84% |
+| Pythia | 58 | 88% | 88% |
+| SmolLM2 | 64 | 84% | 93% |
+| GPT-2 | 63 | 81% | 88% |
+
+<sub>Table: sorted by the third column. A boundary is a character offset where a token ends. Every family in a row gives the same split of this sentence. Kimi K2 is left out because its tokenizer needs code from its repository to load. Full table with each split: [runs/20261210_tokenizer_match.md](runs/20261210_tokenizer_match.md).</sub>
 
 ## Checks on the lenses
 

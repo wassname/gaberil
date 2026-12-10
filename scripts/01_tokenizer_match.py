@@ -28,7 +28,6 @@ TOKENIZERS = {
     "GLM-4": "zai-org/glm-4-9b-chat-hf",
     "GLM-4.5": "zai-org/GLM-4.5",
     "GLM-5": "zai-org/GLM-5",
-    "Kimi K2": "moonshotai/Kimi-K2-Instruct",
     "Gemma 3 (= Gemini 2.0)": "google/gemma-3-4b-it",
     "Gemma 4": "google/gemma-4-31b-it",
     "Llama 3": "unsloth/Llama-3.3-70B-Instruct",
