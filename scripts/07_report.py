@@ -128,6 +128,22 @@ def main(cfg: Config) -> None:
     lines += [f"Number of the {len(word_rows('gaberil_ctx'))} invented content words whose pooled read names a word of the English reasoning.\n", md(summary),
               "\n### Which words were named: slot:word → token (rank)\n", *named]
 
+    # 3b. The pooled read at every word of every sentence, for figures: lens -> prompt -> one entry per word.
+    sentence_prompts = ["gaberil_ctx", *PERMUTED, *nonsense, "gaberil_bare"]
+    saved = {}
+    for lens in meta["lenses"]:
+        if not band[lens]:
+            continue
+        saved[lens] = {"blocks": [meta["lenses"][lens][b] for b in band[lens]], "prompts": {}}
+        for prompt in sentence_prompts:
+            entries = []
+            for r, w in word_rows(prompt, content_only=False):
+                ids = pooled(lens, band[lens], r)
+                named = next(((vocab[t].strip(), k + 1) for k, t in enumerate(ids) if is_topic[t]), None)
+                entries.append({"slot": int(w.split(":")[0]), "word": bare(w), "top": [vocab[t].strip() for t in ids], "named": named})
+            saved[lens]["prompts"][prompt] = entries
+    (run / "pooled.json").write_text(json.dumps(saved, ensure_ascii=False))
+
     # 4. Every token of the Gaberil sentence.
     lines.append("\n## The Gaberil sentence token by token (`gaberil_ctx`, pooled over the same blocks)\n")
     d = pos.filter((pl.col("prompt") == "gaberil_ctx") & pl.col("in_sentence")).sort("pos")

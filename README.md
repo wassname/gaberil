@@ -98,30 +98,23 @@ Every result here uses Anthropic's text only as the prompt: no glossary, no expl
 
 In the table above, tokens 342 and 344 read as *count* and *change*, which fits the English a few lines earlier ("counts sign changes"). The test is whether that belongs to the Gaberil words. It does not: sentences of the same shape made of fresh nonsense words read the same way in the same places. The seven models range from 4B to 122B parameters.
 
-*What the J++ lens reads at invented words, Qwen3.6-27B, with Anthropic's text before each sentence.*
+*Where the lens reads a word of Anthropic's English, in the last nine words of each sentence (Qwen3.6-27B, J++ lens).*
 
-| Sentence after Anthropic's text | Words whose read names a word of the reasoning |
-|:--|:--|
-| the real Gaberil sentence | `valure` → value, `kobala` → Counts, `laxa` → Change |
-| the real words in another order (four orders) | `valure` → value; `valure` → values, `kobala` → Numbers; `laxa` → Counts, `soca` → change; `valure` → values |
-| nonsense 1: "Fuvaja mo mote dobo lu tasoje …" | none |
-| nonsense 2: "… vi si **tukuzo** jonu tu ro jugu zo kusu" | `fife` → Five, **`tukuzo` → Count**, `ro` → Five |
-| nonsense 3: "… si mu **numore** vipe lu nu dubo pa seru" | `numore` → Number |
-| the real Gaberil sentence with no text before it | none |
+![Rows are nine sentences: the Gaberil sentence, its words in four other orders, three sentences of fresh nonsense words, and the Gaberil sentence with no English before it. Columns are word positions 23 to 31. Bold words Counts and Change appear at positions 25 and 26 of the Gaberil sentence; Counts, Count and Number appear at position 25 of a reordered and two nonsense sentences; nothing appears in the row with no English.](docs/figures/last_clause_qwen3.6-27b.png)
 
-<sub>Table: a read names a word when the word is in the top 20 of the pooled read at the last token of the invented word (blocks 23 to 45 of 64). `tukuzo` and `numore` stand in the position where `kobala` stands in the real sentence. `valure` reads as *value* wherever it is put, from its spelling. Unrelated control words (about bread) are named 0 times. Per block and per lens: [docs/runs/20261210_report_qwen3.6-27b.md](docs/runs/20261210_report_qwen3.6-27b.md).</sub>
+<sub>Figure: every row except the last has Anthropic's prompt and reasoning before it. A bold word is shown when it is among the top 20 words of the lens read at that position, pooled over blocks 23 to 45 of 64, and it is a content word of that English text. Position 25 reads as a counting word for the real sentence, for one reordering and for two nonsense sentences. Positions 1 to 22 are not drawn; the only reads there that name such a word are `valure` → value (the real sentence and three reorderings; it follows the word, from its spelling) and `fife` → Five (one nonsense sentence). Words from an unrelated text about bread are named nowhere. Made by `scripts/08_figure_last_clause.py` from the saved run; per block and per lens: [docs/runs/20261210_report_qwen3.6-27b.md](docs/runs/20261210_report_qwen3.6-27b.md).</sub>
 
-*The same count for each model: invented words (of 18) whose read names a word of the reasoning.*
+*The same count for each model: of the 18 invented words, how many get a read that names a word of Anthropic's English.*
 
-| Model | Lens | Real sentence | Real words, four other orders | Three nonsense sentences | Real sentence alone |
-|:--|:--|--:|:--|:--|--:|
-| Qwen3.6-27B | J++ | 3 | 1, 2, 2, 1 | 0, 3, 1 | 0 |
-| OLMo-3-32B | J++ | 2 | 0, 0, 4, 0 | 2, 2, 5 | 0 |
-| OLMo-3-32B | J | 3 | 0, 0, 4, 3 | 1, 3, 4 | 0 |
-| Qwen3-32B | J | 0 | 0, 0, 0, 0 | 0, 0, 0 | 0 |
-| Llama-3.3-70B | J | 0 | 0, 0, 0, 0 | 0, 1, 1 | 0 |
+| Model, lens | Real sentence | Its words in four other orders | Three nonsense sentences | Real sentence, no English | Notes |
+|:--|--:|:--|:--|--:|:--|
+| Qwen3.6-27B, J++ | 3 | 1, 2, 2, 1 | 0, 3, 1 | 0 | The figure above. |
+| OLMo-3-32B, J++ | 2 | 0, 0, 4, 0 | 2, 2, 5 | 0 | [Report](docs/runs/20261210_report_olmo-3-1125-32b.md). |
+| OLMo-3-32B, J | 3 | 0, 0, 4, 3 | 1, 3, 4 | 0 | |
+| *Qwen3-32B, J* | 0 | 0, 0, 0, 0 | 0, 0, 0 | 0 | This lens rarely names even a real English word here, so its zeros say little. [Report](docs/runs/20261210_report_qwen3-32b.md). |
+| *Llama-3.3-70B, J* | 0 | 0, 0, 0, 0 | 0, 1, 1 | 0 | The same weakness. [Report](docs/runs/20261210_report_llama-3.3-70b.md). |
 
-<sub>Table: the real sentence is never above its controls. On Qwen3-32B and Llama-3.3-70B the J lens is weak by this measure even on real English words, so their zeros say little. Qwen3.5-4B, 9B and 122B were run with an earlier version of the script and read only `valure`. Reports: [OLMo](docs/runs/20261210_report_olmo-3-1125-32b.md), [Qwen3-32B](docs/runs/20261210_report_qwen3-32b.md), [Llama](docs/runs/20261210_report_llama-3.3-70b.md).</sub>
+<sub>Table: the real sentence is never above its controls. A higher count is not better or worse; the comparison is across each row. Qwen3.5-4B, 9B and 122B were run with an earlier version of the script and read only `valure`.</sub>
 
 What the lenses do show:
 
@@ -199,6 +192,6 @@ uv run python scripts/07_report.py --run outputs/<the run directory>        # ta
 modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
 ```
 
-Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `05_per_token_readout.py`, `06_olens.py`. The Modal runs for this page cost about $8 in total.
+Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `06_olens.py`. The Modal runs for this page cost about $8 in total.
 
 Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).

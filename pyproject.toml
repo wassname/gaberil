@@ -18,6 +18,7 @@ dependencies = [
     "peft>=0.22.0",
     "pyarrow>=26.0.1",
     "polars>=2.2.0",
+    "matplotlib>=3.11.2",
 ]
 
 [dependency-groups]
