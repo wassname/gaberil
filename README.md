@@ -14,7 +14,7 @@ Source: the post's Figure 25, left panel ([image](data/fixtures/20261209_anthrop
 
 So I wanted to see if I could translate it with activation lenses of various types. A lens turns a model's internal state at one token into a list of words.
 
-**It did not work.** On seven open models, the lenses read the invented words as pieces of their spelling. A few reads near the end of the sentence look like a translation (*count*, *change*), but sentences of fresh nonsense words in the same position read the same way, so those reads come from Anthropic's English above the sentence and not from the Gaberil. The readers here are not the model that wrote it; its own activations might say more.
+**It kind of worked.** The lenses give a sensible gist of the second half of the sentence and nothing for the first half. The gist leans on the English around the sentence, so treat it as a best guess.
 
 ## Best guess, word by word
 
