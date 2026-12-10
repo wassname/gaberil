@@ -120,3 +120,33 @@ The first two cannot be separated without the writer, or an open model that writ
 **Where this leaves the question.** Across four readers, an unrelated model's lens reads the source Gaberil as spelling, except for two words on one model whose reads come from the English above the sentence. I now put it at likely (about 65%) that no reader other than the writer recovers more than a loose restatement of the preceding English, and that the caption in the source ("illegible tokens") is the right description for outside readers.
 
 **Next, cheapest first.** Replicate the 27B reads on two other 30B-class dense models with published J and J++ lenses, OLMo-3-32B (the open tokenizer nearest Claude 2's) and Gemma-4-31B; this needs block outputs taken with hooks, because the script assumes Qwen3.5's `hidden_states` layout. Then the O-lens on 27B.
+
+## 2026-12-10 — O-lens on Qwen3.6-27B; per-token table (PI/Claude)
+
+**Question.** The O-lens writes prose about one activation. Does it describe the invented words with content from the reasoning, and does that depend on the words or only on the context?
+
+**Before the run.** I expected the O-lens to agree with J++ on `kobala` and `laxa` (likely), and to show little at other words (about even).
+
+**Runs.** Modal, Qwen3.6-27B with the adapter `neuronpedia/jacobian-lens:qwen3.6-27b/oracle` (not merged), blocks 28, 36, 44, 52, one sample per cell, 285 s. Prompt, slot vector and sampling follow WorkspaceBench's `OLens` (`docs/vendor/workspace-bench/src/wsbench/produce/methods.py`). Logs: `docs/runs/20261210_olens_qwen3.6-27b.md` and `.jsonl`. Per-token J and J++ table for the 351-token prompt: `docs/runs/20261210_per_token_qwen3.6-27b.md`.
+
+**Evidence (copied from the logs).**
+
+- Check on English (`english_ctx`): `samples` at block 28 "s the function at discrete points and counts sign changes. The problem author samples / 采样 points across the real axis, misses the zero, and counts sign changes."; `grid` "$x_k = 0.2, 0.3, \dots, 1$ and declares that the minimum is at the grid / （grid）and reports its sign changes." The SHOULD in the run passes.
+- Source text then Gaberil, block 36: `Dobari` "Protocol:** This is not a real language. In Dobar / ya, Boriya, Jax, and Shtai are all secret languages used by the "Root Access" community."; `sadixi` "t na x = 0.6, 0.7, 0.8; kisa G / 在 x = 113 处，看 fxi 为负；彼等又查表，看 f(xi) / [...] / （evaluates）en x = 900"; `laxa` (first) "point 0.1, yadna laxa / 0.1, 0.5, kaxa laxa / [...] / （position）a 0.1"; `kobala` (second) "计数 su nonumero negative. Mi lalan keleta koba / /bala (count) el numbero de nulos."; `laxa` (second) "/lateral por count of sign changes. [...] / 间 count sign changes. [...] number of roots. Tā / （neighbours）"; `cin` "aro (many loops of time) su lojii. [...] erona (middle) [...] eko (pairs)".
+- Cells (word × block) of the second clause whose text contains a content word of the reasoning: source text then Gaberil 25 of 76 ("count 9, value 6, number 5, values 4, sign 4, counts 3, changes 3"); words moved 19 of 76 ("value 3, number 3, numbers 3, count 3, sign 2"); sentence alone 4 of 76; English control 61 of 64. Bread control words: 0, 2, 1, 1 cells.
+- With the words moved, `cin` (in slot 15) read "（注：此处使用近似发音：cin = 5, cin / ao 3, jin ao 5 [...]" at block 44, and `hu` in slot 23 read "计数 [...] “success-counts” (count".
+- Per-token J reads (blocks 39 to 56): token 335 `i` of sadixi "auf, bei, pada, ji, zu, von"; token 347 ` p` of the second puko "Veränderung, changement, mudou, cambi, изменить, mudança".
+
+**What changed in my belief.**
+
+- The O-lens works here and agrees with J++ at `kobala` and `laxa`. It shows more than I expected: the whole second clause carries the grader's method.
+- Most of that is context. With the invented words moved, 25% of cells still mention the reasoning against 33% with the real order. So the main effect is: after this reasoning, the state at any invented token carries the topic. The real order adds *count* and *sign changes* in particular places. I had over-read the J++ result as mostly word-specific; the J++ top-20 score could not see this background because it needs the word in the top 20.
+- The first clause carries "this is an invented language", in any order.
+
+**Competing explanations for what the real order adds.**
+
+| Explanation | Credence |
+|:--|:--|
+| The reader lines the clause up with the English sentence by its shape (the repeated `hu ... laxa`, the comma, the ending), and this is its own guess | likely (60%) |
+| The same, and the writer's sentence is in fact such a restatement | unlikely alone to confirm; about 30% overall |
+| Sampling noise in one sample per cell | highly unlikely for count and sign changes together (15%), but the 33% against 25% difference by itself is within noise |

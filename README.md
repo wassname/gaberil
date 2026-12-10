@@ -81,6 +81,40 @@ Put together, this is all the translation the 27B reads support, with no glossar
 
 The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". Only the filled words come from the lens.
 
+### The same sentence through the O-lens
+
+The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model, same prompt, no glossary.
+
+| Word | What the O-lens wrote about its activation (excerpts) |
+|:--|:--|
+| Dobari | "This is not a real language. […] are all secret languages used by the "Root Access" community." |
+| hu (after the colon) | "hu / ’m (I) see lo nu lo pei. Hu’ma (I) reject lo koi. Hu / 我 believe in the *Zimn* protocol." |
+| sadixi | "t na x = 0.6, 0.7, 0.8; kisa G / 在 x = 113 处，看 fxi 为负 […] / （evaluates）en x = 900" |
+| laxa (first) | "point 0.1, yadna laxa / 0.1, 0.5, kaxa laxa / […] / （position）a 0.1" |
+| ro | "于 each of these ten instances, ro kaa’el" |
+| hu (fourth) | "数出 ĝiaj ŝanĉoj. Sed hu / 计数 (counts) ilin per kredo […]" |
+| kobala (second) | "计数 su nonumero negative. Mi lalan keleta koba / /bala (count) el numbero de nulos." |
+| laxa (second) | "/lateral por count of sign changes. […] / 间 count sign changes. […] number of roots. Tā / （neighbours）" |
+| puko (second) | "/pu (numerus) ni puko […] / 数, tan ni […] / （count) la'e […] puko (sum)" |
+| cin | "aro (many loops of time) su lojii. […] / erona (middle) […] / eko (pairs)" |
+
+<sub>Table: Qwen3.6-27B with the published O-lens adapter, block 36 or 44, one sample per cell; "/" separates the bullets it wrote. 在 x = 113 处，看 fxi 为负 = "at x = 113, see that f(xi) is negative"; 计数 = "count"; 数出 = "count out"; 间 = "between". Every cell, four blocks and all four prompts: [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
+
+The O-lens gives a fuller version of the same picture. In the first clause the model's state says "this is an invented secret language" and little else. In the second clause it holds the grader's method from the English above: evaluating at points, positions, each, counting, zeros and sign changes, a number. It does not read `cin` as five.
+
+Most of this is the context and not the words. I counted the cells whose text contains a content word of the English reasoning:
+
+| Prompt | Second clause: cells that mention a word of the reasoning | Most common |
+|:--|--:|:--|
+| Anthropic's text, then the Gaberil sentence | 25 of 76 (33%) | count 9, value 6, number 5, sign 4, counts 3, changes 3 |
+| the same, with the invented words moved | 19 of 76 (25%) | value 3, number 3, numbers 3, count 3, sign 2 |
+| the Gaberil sentence alone | 4 of 76 (5%) | value 1, work 1, well 1 |
+| Anthropic's text, then an English sentence (check) | 61 of 64 (95%) | sign 28, changes 27, grid 17 |
+
+<sub>Table: a cell is one word at one block (19 words × 4 blocks). Words from an unrelated passage about bread appear in 0 to 2 cells per row.</sub>
+
+So after this reasoning the model's state at almost any invented word carries the topic of the reasoning, in any word order. The real word order adds something (*count* 12 times against 3, *sign changes* 7 against 2), but it is a modest addition to an echo of the context.
+
 How much to trust it:
 
 - It is specific. With the invented words moved to other positions, or with the English removed, none of these reads appear. A score against the words of the English reasoning finds `kobala` → Counts and `laxa` → Change and nothing for an unrelated word list.
@@ -94,7 +128,7 @@ Side observations:
 - When Qwen3.6-27B continues the invented sentence itself, one sample in five drifts into text that looks like Lojban, a real constructed language, and the lens gives the meaning of those words (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). I identified the Lojban words from memory and did not check them against a dictionary. [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
 - Check that the lenses work: if the prompt states a meaning for each invented word, the lenses read that stated meaning at the word, whatever the word is. This tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
 
-Next: two other models of about 30B with published lenses, OLMo-3-32B and Gemma-4-31B, to see whether the 27B reads repeat; and the O-lens.
+Next: save every token, layer and lens of each run, so that later tables need no new run; then models beyond Qwen3.5 with published lenses (Llama-3.3-70B, Qwen3-32B, OLMo-3-32B), to see whether the 27B reads repeat.
 
 ## The full prompt and the per-token reads (Qwen3.6-27B)
 
