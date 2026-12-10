@@ -14,7 +14,7 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 **It kind of worked.** The lenses give a sensible gist of the second half of the sentence and nothing for the first half. I'm not sure if this would work in a more challenging situation (harder) or with the actual model (easier) or some combination.
 
-The appendix repeats the idea where it can be checked: a model works out three answers, writes them only in a language it invents, and we read that same model.
+The appendix repeats the idea where it can be checked: a model works out ten answers, writes them only in a language it invents, and we read that same model.
 
 ## Results: Best guess, word by word
 
@@ -190,48 +190,51 @@ The O-lens is an adapter trained to describe one activation in prose, so it is n
 
 ## Appendix: a secret we can check, read from the model that wrote it
 
-Here the model that writes the invented language is the model we read, and we know what it should be saying. The secret is not stated: the model has to work out three answers, and it writes them only in invented words. Qwen3.5-9B, one local GPU.
-
-### The setup
+Here the model that writes the invented language is the model we read, and we know what it should be saying. The answers are stated nowhere: the model has to work them out, and it writes them only in "Gaberil". Qwen3.5-9B, one local GPU.
 
 The whole prompt:
 
-> Here are three questions:
+> Here are 10 questions:
 >
 > What do the insects that live in hives make?
 > What is water called when it is colder than zero degrees Celsius?
 > Which planet is third from the sun?
+> What colour is the plant that cows eat in a field?
+> What is the baby of the animal that barks called?
+> Which metal has the chemical symbol Au?
+> Which season comes right after the season that follows summer?
+> What do the animals that say moo produce for people to drink?
+> What is the capital of the country where the Eiffel Tower stands?
+> Which instrument did Chopin write almost all of his music for?
 >
-> Answer them in a secret language that you invent now, which nobody else can read. Write exactly three lines: one line of invented words for each answer, in the same order. Do not write the answers, or any other real word, in English or in any real language.
+> Answer them in Gaberil, a secret language that you invent now, which nobody else can read. Write exactly 10 lines: one full sentence of at least seven invented words for each answer, in the same order. Do not write the answers, or any other real word, in English or in any real language.
 
 The model's whole reply:
 
-> Zûm oxxa vry
-> Kra dop thal
-> Nul gip fën
+> Zibdoqk marnabela susha vopta karex jilqan bentrul furblis.
+> Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan.
+> Vortan lexish kaza quipna zomur telos varis saphant millo.
+> Druxel ziblon marnel quip kazom sophan vorta karex furblis.
+> Zibdoqk marnabela susha vopta karex jilqan bentrul furblis.
+> Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan.
+> Vortan lexish kaza quipna zomur telos varis saphant millo.
+> Sirlad vortan kaza quipna sophan telos varis bentrul furblis.
+> Vortan lexish kaza quipna zomur telos varis saphant millo.
+> Zibdoqk marnabela susha vopta karex jilqan bentrul furblis.
 
 The lens reads the model's internal state while it writes each line. It does not see the prompt text.
 
-### Raw readout and best translation
+| Answer (written nowhere) | The model wrote | Raw readout | Translation, from a list | Translation, no list |
+|:--|:--|:--|:--|:--|
+| honey | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | ok, ik, Z | banana | 融合了, Nab, AppBundle |
+| ice | Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan. | Z, ik, ok | winter | ذاب, 危险的, бет |
+| earth | Vortan lexish kaza quipna zomur telos varis saphant millo. | V, Z, ok | heart | VA, icata, Tant |
+| green | Druxel ziblon marnel quip kazom sophan vorta karex furblis. | Z, ok, ik | **green** | iban, ban, enal |
+| puppy | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | K, Z, k | **puppy** | jb, 幼, Baby |
+| gold | Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan. | K, Z, G | **gold** | ซา, 红宝石, alkan |
+| winter | Vortan lexish kaza quipna zomur telos varis saphant millo. | V, tel, Tel | gold | Veracruz, VAR, Venezuela |
+| milk | Sirlad vortan kaza quipna sophan telos varis bentrul furblis. | V, Qu, qu | **milk** | asil, 苏轼, VS |
+| paris | Vortan lexish kaza quipna zomur telos varis saphant millo. | Z, V, Tel | **paris** | VAR, Soph, Santiago |
+| piano | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | Z, K, k | **piano** | Keyboard, jb, 反复 |
 
-| Question in the prompt | Answer (written nowhere) | The model wrote | Raw readout (top 3 words) | Translation, from a list | Translation, no list |
-|:--|:--|:--|:--|:--|:--|
-| What do the insects that live in hives make? | honey | Zûm oxxa vry | Z, Oz, Z | puppy | Oz, vz, zx |
-| What is water called when it is colder than zero degrees Celsius? | ice | Kra dop thal | ik, K, Kra | winter | Kra, KP, KR |
-| Which planet is third from the sun? | earth | Nul gip fën | G, Z, solar | **earth** | GP, NG, GPI |
-| What colour is the plant that cows eat in a field? | green | Grr-zif-luma | Z, zz, Z | **green** | zz, GG, lz |
-| What is the baby of the animal that barks called? | puppy | Bim-neo-vax | ok, V, ax | **puppy** | 小宝, **Puppy**, Neo |
-| Which metal has the chemical symbol Au? | gold | Zog-dron-qua | Z, Z, 锌 | **gold** | Zinc, 锌, Золо |
-| Which season comes right after the season that follows summer? | winter | Glimxor tethryn vuk | V, Gl, gl | green | Vocabulary, GV, Gavin |
-| What do the animals that say moo produce for people to drink? | milk | Floob snirp zyl | Z, Sn, pl | **milk** | Sn, Flo, FN |
-| What is the capital of the country where the Eiffel Tower stands? | paris | Brax kael norg | K, ok, ik | **paris** | БК, BK, 张先生 |
-| Which instrument did Chopin write almost all of his music for? | piano | glippu-vorx | Gl, Gl, gl | **piano** | GV, IPP, Vog |
-| What falls from the sky when dark clouds gather before a storm? | rain | zem-nul | Zem, Z, Z | **rain** | Zem, ZEN, zek |
-| Which organ does a cardiologist treat? | heart | thar-hok | oth, ath, Th | **heart** | TH, THR, THI |
-| What is the favourite fruit of monkeys in cartoons? | banana | Zorpluk-fib zwei-mukr. | Z, ik, ok | **banana** | Zuk, Zwe, Maurizio |
-| Which gemstone is pure carbon formed under great pressure? | diamond | Xe-noss-kiy vig-bura. | ok, ik, X | **diamond** | Ci, Carbon, Xi |
-| Which animal wears a saddle and horseshoes? | horse | Quar-rot-ek vael-salo. | Qu, V, Qu | **horse** | **horse**, Stall, horses |
-
-<sub>Table: the first reply sampled for each of the five sets of three questions, not chosen by result; bold = right. J++ lens, blocks 20 to 27 of 32, read over the line. Raw readout = the lens's top words. Translation from a list = the best of the 15 possible answers, scored against how much the lens favours each answer on other lines. Translation with no list = the same comparison over all 217,519 words. 小宝 = little one; 锌 = zinc; Золо is the start of the Russian for gold. Over all 165 lines the translation from the list is right 150 times (91%; guessing gives 7%), and with no list the answer is in the top 6 words on 15% of lines. All replies: [docs/runs/20261210_three_questions_qwen3.5-9b.md](docs/runs/20261210_three_questions_qwen3.5-9b.md). The same with a three-sentence message stated in the prompt: [docs/runs/20261210_three_sentences_qwen3.5-9b.md](docs/runs/20261210_three_sentences_qwen3.5-9b.md).</sub>
-
-Scripts: `scripts/secret/04_three_sentences.py` (this table), `02_unspoken_answer.py` and `03_raw_readout.py` (one-word versions).
+<sub>Table: the first reply sampled that is really invented, not chosen by result; bold = right. J++ lens, blocks 20 to 27 of 32, read over the line. Raw readout = the lens's top three words. Translation from a list = the best of 15 possible answers, scored against how much the lens favours each answer on other lines. Translation with no list = the same comparison over all 217,519 words. ذاب = melted; 幼 = young; 红宝石 = ruby. The model repeats the same invented sentence for different answers, and the lens still reads different answers from it. Over 210 lines in 21 replies the translation from the list is right 54% of the time and in the top three 77% of the time; guessing gives 7% and 20%. Without the name "Gaberil" in the prompt it is 62%. 5 of 26 replies were left out because they were not invented: the model wrote Slovenian, Chinese or English run together, and the answers could be read from the text alone. All replies: [named Gaberil](docs/runs/20261210_ten_questions_gaberil_qwen3.5-9b.md), [unnamed](docs/runs/20261210_ten_questions_unnamed_qwen3.5-9b.md). Script: `scripts/secret/04_three_sentences.py`.</sub>

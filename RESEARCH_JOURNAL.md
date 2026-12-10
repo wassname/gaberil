@@ -237,3 +237,28 @@ The first two cannot be separated without the writer, or an open model that writ
 - Arithmetic is read badly by the lenses (15%) and well from the model's own output (70%). Not explained.
 
 **Next.** Read the middle step at the question tokens and in an English version of the thinking, to see whether it is readable at all. Then the same on Qwen3.6-27B with the O-lens.
+
+## 2026-12-10 — Longer secret text: three lines, a story, ten long lines, and the name "Gaberil" (PI/Claude)
+
+**Question.** wassname: "I hoped it would give a couple of sentences, 3+ so we can really translate", "a much longer secret tract", "maybe even tell it to use gaberil if that doesn't ruin it". Does the read from the writer hold up for longer invented text whose content is not stated?
+
+**Before the runs.** I expected line-by-line answers to read as well as single answers (likely), and a free story to read less well but clearly above chance (likely).
+
+**Runs.** Qwen3.5-9B, local, J++ lens, blocks 20 to 27. `scripts/secret/04_three_sentences.py` and `05_story.py`. pueue 2574 (three-sentence message stated in the prompt), 2575 (three questions), 2576 (story), 2577 and 2578 (long lines), 2581 (ten questions, long lines) and 2582 (the same, named Gaberil). Logs in `docs/runs/20261210_three_*`, `_story_`, `_ten_questions_*`.
+
+**Evidence (copied from the logs).**
+
+- Three-sentence message stated in the prompt, one invented line per sentence: "content words of the line found in its top 5 | 83% | 9%", "line identified among all 24 sentences | 92% | 4%", "line identified among the three sentences of its message | 100% | 33%".
+- Three indirect questions, one invented line per answer: "line identified among all 15 sentences | 91% | 7%", within the set 99%; with no list the answer is in the top 6 of the vocabulary on 15% of lines (for example puppy: "小宝, Puppy, Neo, Baby"; horse: "horse, Stall, horses, sadd").
+- A story told in four long invented lines (title in the prompt only): "story identified from one line | 26% | 12%", "list words of a line that are in the true story's English telling | 18% | 15%".
+- Ten questions, ten sentences of at least seven invented words, replies that are not invented left out: unnamed, translation from the list right for 112 of 180 lines (62%); named Gaberil, 113 of 210 (54%); guessing 7%. Left out as not invented: 3 of 21 and 5 of 26 replies. One of those: "Milumuk mleko so krave dajejo ljudem za pijačo vsakih." (Slovenian), raw readout "milk, Milk, cow".
+- In the first invented Gaberil reply the model used the same sentence, "Zibdoqk marnabela susha vopta karex jilqan bentrul furblis.", for honey, puppy and piano; the translations were banana, puppy and piano.
+
+**What changed in my belief.**
+
+- The read follows the line being written: with all the content in the prompt, each line is still matched to its own sentence (100% within a message). So the earlier worry that it only echoes the prompt does not hold for the writer.
+- Longer lines cost some accuracy (91% for short lines, 54 to 62% for ten long lines) and stay far above guessing.
+- The invented text does not carry the meaning: the model reuses one invented sentence for three different answers and the lens still separates them. The meaning is in the writer's state at that moment.
+- A free story does not read. I expected clearly above chance and got 26% against 12%, with word lists at the base rate. When the model has no definite thing to say on a line, there is nothing definite to read.
+- Told to use a language nobody can read, the model sometimes writes a real one (Slovenian, Chinese). The check that reads the reply alone catches these.
+- Naming the language Gaberil does not change the result beyond noise.

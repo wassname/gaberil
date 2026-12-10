@@ -221,7 +221,7 @@ def main(cfg: Config) -> None:
               "## The prompt (first set)\n", "> " + prompt_template.format(message=joiner.join(s for s, _ in messages[0]), count=n_lines).replace("\n", "\n> "), "\n## Scores\n",
               md([{"score": f"no list: content words of the line found in its top {2 * cfg.top} of the whole vocabulary", "value": f"{mean(open_found):.0%}",
                    "by guessing": f"{2 * cfg.top / len(kept_words):.3%}"},
-                  {"score": "with the list: content words of the line found in its top 5", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
+                  {"score": f"with the list: content words of the line found in its top {cfg.top}", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
                   {"score": f"line identified among all {len(sentences)} sentences", "value": f"{mean(ident):.0%}", "by guessing": f"{1 / len(sentences):.0%}"},
                   {"score": f"line identified among the {n_lines} sentences of its message", "value": f"{mean(within):.0%}", "by guessing": f"{1 / n_lines:.0%}"}]),
               f"\n({len(lines_)} lines; a line has {n_words:.1f} content words on average.)\n", "## The first reply for each message\n"]
