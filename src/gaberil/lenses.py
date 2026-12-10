@@ -63,9 +63,14 @@ def polar(K: Float[Tensor, "d d_in"]) -> Float[Tensor, "d d"]:
     return (M / M.diagonal().mean()).float()
 
 
-def read_backward(h: Float[Tensor, "n d"], K: Float[Tensor, "d d_in"], E: Float[Tensor, "v d_in"]) -> Float[Tensor, "n v"]:
-    """S-lens scores: how well each input token's footprint at this layer matches the residual `h`."""
-    cov = h.float() @ (polar(K) @ K.float())
+def footprint_map(K: Float[Tensor, "d d_in"]) -> Float[Tensor, "d d_in"]:
+    """polar(K) @ K: the S-lens with its stretch removed. Compute once per layer (it needs an eigendecomposition)."""
+    return polar(K) @ K.float()
+
+
+def read_backward(h: Float[Tensor, "n d"], PK: Float[Tensor, "d d_in"], E: Float[Tensor, "v d_in"]) -> Float[Tensor, "n v"]:
+    """S-lens scores: how well each input token's footprint at this layer matches the residual `h`. `PK = footprint_map(K)`."""
+    cov = h.float() @ PK
     cov = cov / cov.norm(dim=1, keepdim=True)
     E_mean = E.mean(0, dtype=torch.float32)  # scores use E - mean E; E stays in the model's dtype to save memory
     return (cov.to(E.dtype) @ E.T).float() - (cov @ E_mean)[:, None]
