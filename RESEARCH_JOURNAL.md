@@ -37,3 +37,44 @@ Oldest entry first. Entries are by the agent named in each heading.
 The first two cannot be separated without the writer, or an open model that writes its own coined language while we read it.
 
 **Next.** Have an open reader write its own "private language" continuation of the same English reasoning, and read its residual at the position before each coined word. If the J++ read there names an English word that the coined word then replaces, the lens translates the model's own coinage as it writes, and the writer and reader are the same model.
+
+## 2026-12-10 — Glossary control and context ladder; Qwen3.6-27B on Modal (PI/Claude)
+
+**Question.** Can the lenses show an invented word's meaning when the model has it (control)? With less help, where does it stop? Does a larger reader get further?
+
+**Before the runs.** wassname: "our hypothesis is that in the embedding space they make sense, in context, and we are trying to simulate it, in another model sure, and read it out. we might need to try a much larger model. but first get it working in small" (spelling corrected). My expectation: the control passes; without a glossary nothing changes on 4B; unlikely (about 20%) that a larger model reads more.
+
+**Runs.** pueue 2560 and 2562 (Qwen3.5-4B, local), Modal app ap-H3VBMJW8acLew3kD5zz6M0 (Qwen3.6-27B, one H100, 533 s wall including a 55 GB download, about $0.60 at $3.95/h). Logs: `docs/runs/20261210_ladder_qwen3.5-4b.md`, `docs/runs/20261210_ladder_qwen3.6-27b.md`. pueue 2561 (9B) failed with CUDA out of memory in the lens check; fixed by chunking, requeued as 2563.
+
+**Evidence (copied from the logs).** Median rank of the meaning over the invented content words, of 217,519; "own / others" = at the word / the same meaning at the other words.
+
+| Prompt | 4B J++ mid, at | 27B J++ mid, at | 27B J++ late, at | 27B J late, at |
+|:--|:--|:--|:--|:--|
+| full glossary (control) | 1,365 / 41,941 (16/16) | 24 / 38,350 (15/16) | 293 / 51,035 (16/16) | 1,614 / 60,387 (16/16) |
+| shuffled glossary | 2,035 / 49,571 (15/17) | 181 / 23,130 (16/17) | 619 / 45,370 (17/17) | 2,685 / 49,029 (17/17) |
+| half glossary, held-out words | 42,969 / 41,287 (9/16) | 18,962 / 41,130 (9/16) | 10,337 / 38,539 (12/16) | 16,814 / 47,095 (14/16) |
+| one sentence of explanation | 47,196 / 48,818 (6/15) | 27,087 / 48,442 (9/15) | 26,019 / 39,804 (9/15) | 24,340 / 34,944 (11/15) |
+| source text only | 44,350 / 44,752 (6/15) | 38,777 / 47,150 (9/15) | 37,077 / 64,222 (8/15) | 32,694 / 34,741 (7/15) |
+| English control sentence | 5 / 32,866 (26/26) | 16 / 14,421 (22/26) | 4 / 12,374 (20/26) | 329 / 22,696 (19/26) |
+
+- Token before the word (the model is about to write it), full glossary: 4B J++ late 1,063 / 38,079 (15/16), mid 42,920 / 39,405. 27B J++ late 3,891 / 51,035 (13/16). The position is the last token of the previous word, so this is the late-layer prediction of the next word's meaning.
+- By layer on 27B (J++, full glossary, at the word): rank under 800 from block 24 to block 48, best 40 at block 39; before the word: best 1,176 to 2,850 at blocks 51 to 60.
+- Source text only, 27B, blocks 42 to 56, last clause `ro hu kobala laxa na ji puko e cin`: second `kobala` reads "计数, شمار, Counts, Cala, CAL, Cali, zählen" (J++) and "zählen, contador, pela, Bota, gez, tark, Conta" (J); second `laxa` reads "Change, change, 的变化, da, alteration, 变动, Changes" (J++) and "cambiamento, change, التغيير, 更換" (J). With the sentence alone (no English before it) the same words read "BA, AL, Bella, Ala" and "Pacific, πολλ, Sa, Washington". With other invented words in those slots (`permuted_ctx`) they read "z, Ze, Zo" and "Vish, vah, v".
+- The same two words on 4B and 9B (first runs): second `laxa` read "ambas, beide, kedua, Both" and second `kobala` read "Bowl, Lula, Bil".
+
+**What changed in my belief.**
+
+- The lenses can read a meaning that the model has bound to an invented word, and the larger model binds it more strongly (rank 24 against 1,365). The shuffled glossary shows the read follows the stated meaning and not the spelling. So the first null was about what the small reader knew, not about the lens.
+- Where to read: at the word in the middle of the depth, and for the word about to be written in the late layers of the token before it.
+- Size helps. With half a glossary the 27B model places the held-out words' meanings at a median rank of 10,000 to 17,000 against about 40,000 elsewhere; the 4B model shows no difference. This is weak (a real word reads at rank 4 to 16).
+- With no glossary, the 27B model reads *count* and *change* at two words of the last clause, only when the English reasoning is before the sentence and only with those words in those slots. The English reasoning says "counts sign changes [...] gives a total of five", so the reader takes the clause as roughly "so the count of changes ... is five". My gloss had `kobala` as "grader" and `laxa` as "grid"; the rank tables score against my gloss, so they miss this. I had put about 20% on a larger model reading more; this is evidence against my expectation.
+
+**Competing explanations for the two reads.**
+
+| Explanation | Credence |
+|:--|:--|
+| The reader aligns the invented clause with the English sentence before it and reads the aligned English words; this is its own guess, which may or may not be the writer's meaning | likely (65%) |
+| The same, and it matches the writer's meaning (the sentence is a restatement of the reasoning above it) | about even, given the first (so about 35% overall) |
+| Chance: two of 31 words happen to read as topic words | remote (10%): both lenses agree, the words are adjacent, and the bare and permuted prompts do not show it |
+
+**Next.** A blind check that does not use my gloss: score each read against the content words of the English reasoning. Then Qwen3.5-122B-A10B (J++ published), about $5 to $10.
