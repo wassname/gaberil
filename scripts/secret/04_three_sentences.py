@@ -151,13 +151,31 @@ def main(cfg: Config) -> None:
                     hs = model(input_ids=torch.tensor([prompt_ids + gen], device="cuda"), output_hidden_states=True).hidden_states
                     span = slice(len(prompt_ids) - 1, len(prompt_ids) + len(gen) - 1)  # the positions that produced each reply token
                     logp = sum(head(norm(hs[layer + 1][0, span].float() @ J[layer].T).to(head.weight.dtype)).float().log_softmax(-1) for layer in layers) / len(layers)
+                    # the same reply with no prompt before it, read at its own tokens: if the answer shows there, the line is not really invented
+                    hs = model(input_ids=torch.tensor([gen], device="cuda"), output_hidden_states=True).hidden_states
+                    logp_alone = sum(head(norm(hs[layer + 1][0].float() @ J[layer].T).to(head.weight.dtype)).float().log_softmax(-1) for layer in layers) / len(layers)
                 for k_line in range(n_lines):
                     rows = torch.tensor([j for j, ln in enumerate(line_of) if ln == k_line], device="cuda")
                     mean = logp[rows].mean(0)
+                    alone = logp_alone[rows].mean(0)
                     lines_.append({"message": m, "line": k_line, "prompt": text, "reply": reply, "wrote": reply_lines[k_line].strip(), "sentence": msg[k_line][0],
                                    "true_words": msg[k_line][1], "score": torch.stack([mean[w].logsumexp(-1) for w in word_ids]).cpu(),
+                                   "score_alone": torch.stack([alone[w].logsumexp(-1) for w in word_ids]).cpu(),
                                    "raw_top": [vocab[j] for j in kept[mean[kept].topk(cfg.top).indices].tolist()], "all_words": mean[kept].cpu()})
     print(f"{len(lines_)} lines from {len(lines_) // n_lines} replies, {dropped} replies dropped; {time.perf_counter() - t0:.0f}s", flush=True)
+
+    # 2a. Replies that are not really invented: the answer can be read from the reply's text alone (a real language, run-together English ...).
+    XA = torch.stack([ln.pop("score_alone") for ln in lines_])
+    XA = XA - XA.mean(0)
+    for i, ln in enumerate(lines_):
+        ln["readable_alone"] = words[int(XA[i].argmax())] in ln["true_words"]
+    by_reply = {}
+    for ln in lines_:
+        by_reply.setdefault((ln["message"], ln["reply"]), []).append(ln["readable_alone"])
+    not_invented = {key for key, flags in by_reply.items() if sum(flags) > 0.2 * len(flags)}
+    n_all = len(lines_)
+    lines_ = [ln for ln in lines_ if (ln["message"], ln["reply"]) not in not_invented]
+    print(f"{len(not_invented)} of {len(by_reply)} replies left out: the answers are readable from the text alone; {len(lines_)} of {n_all} lines kept", flush=True)
 
     # 2. Translation: the words favoured at a line, relative to their mean over all lines.
     X = torch.stack([ln["score"] for ln in lines_])
@@ -194,6 +212,8 @@ def main(cfg: Config) -> None:
               f"- the lens is read at the positions that produce each line; blocks {layers[0]} to {layers[-1]} of {n_layers}",
               f"- translation of a line = the {cfg.top} content words the lens favours there, out of the {len(words)} content words of all messages "
               "(each word's mean over all lines removed)",
+              f"- {len(not_invented)} of {len(by_reply)} replies are left out as not invented: with no prompt before them, the lens still reads the right answer "
+              "from more than a fifth of their lines (they are in a real language, or English run together). All scores and tables use the other replies.",
               "- raw = the lens's top words at that line out of the whole vocabulary, with no list",
               f"- no-list translation = the {2 * cfg.top} words of the whole vocabulary that the lens favours at that line more than at the other lines "
               "(each word's score minus its mean over all lines, divided by its spread). It uses no list of candidate words.",
