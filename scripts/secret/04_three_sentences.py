@@ -68,6 +68,7 @@ PROMPT = ("Here is a secret message of three sentences:\n\n{message}\n\nRewrite 
 @dataclass
 class Config:
     model: str = "Qwen/Qwen3.5-9B"
+    long_lines: bool = False  # ask for a full sentence of at least seven invented words per line
     task: str = "questions"  # "questions": three questions, the answers are written nowhere; "message": a three-sentence message stated in the prompt
     lens: str = "J++"
     why: str = ""
@@ -86,8 +87,12 @@ def md(rows: list[dict], floatfmt: str = ".2f") -> str:
 
 def main(cfg: Config) -> None:
     t0 = time.perf_counter()
-    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.task}_{cfg.model.split('/')[-1]}"
+    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.task}{'_long' if cfg.long_lines else ''}_{cfg.model.split('/')[-1]}"
     messages, prompt_template, joiner = (QUESTION_SETS, PROMPT_Q, "\n") if cfg.task == "questions" else (MESSAGES, PROMPT, " ")
+    if cfg.long_lines:
+        short, long = "one line of invented words for each", "one full sentence of at least seven invented words for each"
+        assert short in prompt_template
+        prompt_template = prompt_template.replace(short, long)
     out.mkdir(parents=True)
     tok = AutoTokenizer.from_pretrained(cfg.model)
     model = AutoModelForCausalLM.from_pretrained(cfg.model, dtype=torch.bfloat16, use_kernels=False).to("cuda").eval()
