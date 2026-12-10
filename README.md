@@ -31,7 +31,7 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 ## Results so far
 
-The lenses can read an invented word's meaning when the model has one. As a control, we put a glossary before the text ("laxa = grid", and so on). The lenses then read each word's glossary meaning at that word, and with a shuffled glossary they read the shuffled meaning, so the read follows the meaning the model was given and not the spelling. The late layers of the token before a word also show the word that the model is about to write.
+The lenses can read an invented word's meaning when the model has one. As a control, we put a glossary of my own guessed meanings before the text ("laxa = grid", and so on). This tells the model the answer on purpose, so these runs say nothing about what Gaberil means; they only test whether a lens can show a meaning that the model holds. The lenses then read each word's glossary meaning at that word, and with a shuffled glossary they read the shuffled meaning, so the read follows the meaning the model was given and not the spelling. The late layers of the token before a word also show the word that the model is about to write.
 
 Without a glossary, the readers get almost nothing. Qwen3.5-4B, 9B and 122B read the invented words as pieces of their spelling and as foreign names. Qwen3.6-27B does the same for most words, but at two words of the last clause it reads English words from the reasoning above:
 
