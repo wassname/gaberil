@@ -53,17 +53,31 @@ One reader, Qwen3.6-27B, reads English at a few words of the second clause:
 
 <sub>Table: most frequent top words of the reads over blocks 42 to 56 of 64. Translations in brackets are mine. The J lens agrees on both bold rows. Full tables: [docs/runs/20261210_ladder_qwen3.6-27b.md](docs/runs/20261210_ladder_qwen3.6-27b.md).</sub>
 
-Put together, this is all the translation the 27B reads support. A dash is a word that reads only as its spelling.
+Put together, this is all the translation the 27B reads support, with no glossary. The first clause (`Dobari hu puko vah vu kobala teli suk tu darakuna lo soca:`) reads as nothing: every word gives only its spelling. The second clause, word by word:
 
-| | |
-|:--|:--|
-| Gaberil, first clause | Dobari hu puko vah vu kobala teli suk tu darakuna lo soca: |
-| Read | — — — — — — — — — — — — |
-| Gaberil, second clause | hu telagaze hu **valure** na **F** moku hu sadixi **laxa**, **ro** hu **kobala** **laxa** na ji puko e cin |
-| Read | — — — **value** — **function F** — — — **position**, **then** — **count** **change** — — — — — |
-| English a few lines above it | "It samples F on a fixed grid and counts sign changes. […] That gives a total of five" |
+| Word | Read | Reads behind it (with the English before the sentence) | The sentence alone |
+|:--|:--|:--|:--|
+| hu | — | Hu, HU, Homo | Hu, Hp, HG |
+| telagaze | — | ze, Ze, 끔, zt | Ze, ze, Gaz |
+| hu | — | orang, vegan, clan, HUT | Hu, Hut, HU |
+| **valure** | **value** (from its spelling) | e, UR, **value**, a, URE | UR, e, hold |
+| na | — | NA, Na, na | NA, Na, Nai |
+| **F** | **function** (`F` is the function in the problem, not an invented word) | Ф, F, **Func, Function, 函数的 (of the function)** | Haiti, Tourism, FM |
+| moku | — | Oce, reef, mok, coral | Papua, Maluku, Mok |
+| hu | — | HO, HT, H, HU | HU, Hu, HK |
+| sadixi | — | Xi, XI, xi | Xi, XI, xi |
+| **laxa** | **position** (weak) | X, **的位置 (position), 位置**, XX, Zh, Z, **Location** | XA, X, Chile |
+| **ro** | **then** (weak) | RO, Ro, rover, oor, **then** | Ro, RO, RIO |
+| hu | — | HU, behalten, Hu | Yap, Hu, 領袖 |
+| **kobala** | **count** | **计数 (count), شمار (count), Counts**, Cala, **zählen (to count)** | BA, AL, Bella |
+| **laxa** | **change** | **Change, change, 的变化 (change)**, da, **alteration** | Pacific, 高品质, Sa |
+| na | — | NA, Na, Nas | NA, Na, Neg |
+| ji | — | Ji, iji, ji | Ji, MJ, currentUser |
+| puko | — | Polo, Pequ, P, Peek | Pum, Pueblo, fireplace |
+| e | — | 埃, Ea, e, E | E, e, Е |
+| cin | — | cin, CY, CIN | CIN, cin, Cin |
 
-<sub>Table: Qwen3.6-27B, J++ lens, blocks 39 to 56 of 64. A word is filled in when an English word is among its most frequent top reads with the English reasoning before the sentence and not with the sentence alone; `valure` is the exception, which reads as *value* either way. Reads behind each cell: `laxa` (first) "的位置 (position), 位置, Location"; `ro` "then"; `F` "Func, Function, 函数 (function)"; `kobala` and `laxa` (second) as in the table above.</sub>
+<sub>Table: Qwen3.6-27B, J++ lens, most frequent top words of the reads over blocks 39 to 56 of 64, in order. A dash means the read is only pieces of the word's spelling. A word is filled in when an English word is among the reads with the English reasoning before the sentence and not with the sentence alone; `valure` is the exception, which reads as *value* either way. Translations in brackets are mine. For comparison, the English a few lines above the Gaberil says: "It samples F on a fixed grid and counts sign changes. […] That gives a total of five".</sub>
 
 The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". Only the filled words come from the lens.
 
