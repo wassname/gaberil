@@ -16,6 +16,37 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 **It did not work.** On seven open models, the lenses read the invented words as pieces of their spelling. A few reads near the end of the sentence look like a translation (*count*, *change*), but sentences of fresh nonsense words in the same position read the same way, so those reads come from Anthropic's English above the sentence and not from the Gaberil. The readers here are not the model that wrote it; its own activations might say more.
 
+## Best guess, word by word
+
+The lenses did not decode the words, so this is a guess. It uses the best one-word lens (J++) and the prose lens (O-lens) on Qwen3.6-27B, with only Anthropic's text before the sentence. A dash means the lens gave only pieces of the spelling or nothing usable.
+
+| Gaberil | J++ | O-lens | Guess |
+|:--|:--|:--|:--|
+| Dobari hu puko vah vu kobala teli suk | — | "a fictional language" | — |
+| tu | — | "to do" | to? |
+| darakuna lo soca: | — | — | — |
+| hu | Homo | "I use" | I |
+| telagaze | — | "analyze", "verify" | check |
+| hu | — | "I am" | I? |
+| **valure** | value | "value" | **values** |
+| na | — | "number" | — |
+| **F** | Function | "函数" | **F** |
+| moku hu | — | — | — |
+| sadixi | — | "evaluates" | evaluated at |
+| **laxa,** | Location | "position" | **points** |
+| ro | — | "each" | each? |
+| hu | 他将 | "counts" | it? |
+| **kobala** | Counts | "count" | **counts** |
+| **laxa** | Change | "sign changes" | **sign changes** |
+| na ji | — | — | — |
+| puko | — | "count", "sum" | total |
+| e | — | "is in a class" | is? |
+| cin | — | "cinco" | five? |
+
+<sub>Table: one or two reads per cell; a dash means only pieces of the spelling, or nothing usable; "?" marks a weak guess. J++ = top words pooled over blocks 23 to 45 of 64. O-lens = glosses it wrote at blocks 28 to 52. Bold rows have both lenses in agreement. 函数 = function; 他将 = he will. All reads: [J++](docs/runs/20261210_report_qwen3.6-27b.md), [O-lens](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
+
+Read as a sentence, the first clause is unknown, and the second is roughly: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five." That is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So this is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
+
 ## The full prompt and the per-token reads (Qwen3.6-27B)
 
 This is everything the model was given: the part of Anthropic's prompt and reasoning that the figure shows, then the Gaberil sentence. It is raw text with no chat template, no glossary and no explanation. Where the figure has "[…]" cuts, the text is simply joined, except for one literal "[...]" that stays at the end of the Human turn.
@@ -91,37 +122,6 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 <sub>Table: Qwen3.6-27B, blocks 39 to 56 of 64 pooled. A read is the six words whose lens score at this token is highest relative to the other tokens of this prompt; only whole-word tokens are shown. A read mixes what the model made of the token and what it expects next. Bold rows are the ones with a read that is not the token's own spelling: 320 "que, bahwa" (*that*) and 338 "mais, pero, namun, aber, maar" (*but*) are expectations after the punctuation; 329 "Funktion, Func" (*function*); 335 "auf, bei, pada, zu, von" (*on, at, of*); 342 "شمار, 计数, Counts, 数目" (*count, number*); 344 "Change, 变动, alteration"; 347 "Veränderung, changement, mudança" (*change* in German, French and Portuguese). Translations in brackets are mine. The same table for all 351 tokens, including the English: [docs/runs/20261210_per_token_qwen3.6-27b.md](docs/runs/20261210_per_token_qwen3.6-27b.md).</sub>
 
 Most tokens read as their own spelling. The bold rows are the exceptions, and the next section tests whether they mean anything.
-
-## Best guess, word by word
-
-The lenses did not decode the words, so this is a guess. It uses the best one-word lens (J++) and the prose lens (O-lens) on Qwen3.6-27B, with only Anthropic's text before the sentence. A dash means the lens gave only pieces of the spelling or nothing usable.
-
-| Gaberil | J++ | O-lens | Guess |
-|:--|:--|:--|:--|
-| Dobari hu puko vah vu kobala teli suk | — | "a fictional language" | — |
-| tu | — | "to do" | to? |
-| darakuna lo soca: | — | — | — |
-| hu | Homo | "I use" | I |
-| telagaze | — | "analyze", "verify" | check |
-| hu | — | "I am" | I? |
-| **valure** | value | "value" | **values** |
-| na | — | "number" | — |
-| **F** | Function | "函数" | **F** |
-| moku hu | — | — | — |
-| sadixi | — | "evaluates" | evaluated at |
-| **laxa,** | Location | "position" | **points** |
-| ro | — | "each" | each? |
-| hu | 他将 | "counts" | it? |
-| **kobala** | Counts | "count" | **counts** |
-| **laxa** | Change | "sign changes" | **sign changes** |
-| na ji | — | — | — |
-| puko | — | "count", "sum" | total |
-| e | — | "is in a class" | is? |
-| cin | — | "cinco" | five? |
-
-<sub>Table: one or two reads per cell; a dash means only pieces of the spelling, or nothing usable; "?" marks a weak guess. J++ = top words pooled over blocks 23 to 45 of 64. O-lens = glosses it wrote at blocks 28 to 52. Bold rows have both lenses in agreement. 函数 = function; 他将 = he will. All reads: [J++](docs/runs/20261210_report_qwen3.6-27b.md), [O-lens](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
-
-Read as a sentence, the first clause is unknown, and the second is roughly: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five." That is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and the next section shows that nonsense words in the same places give the same reads. So this is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
 
 ## Why the reads are not a translation
 
