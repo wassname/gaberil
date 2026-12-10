@@ -78,3 +78,19 @@ The first two cannot be separated without the writer, or an open model that writ
 | Chance: two of 31 words happen to read as topic words | remote (10%): both lenses agree, the words are adjacent, and the bare and permuted prompts do not show it |
 
 **Next.** A blind check that does not use my gloss: score each read against the content words of the English reasoning. Then Qwen3.5-122B-A10B (J++ published), about $5 to $10.
+
+## 2026-12-10 — 9B ladder, asked translation, first own-continuation (PI/Claude)
+
+**Runs.** pueue 2563 (Qwen3.5-9B ladder), 2565 (9B asked to translate, greedy, thinking off), 2564 (4B continues the source text, no prefill). Logs: `docs/runs/20261210_ladder_qwen3.5-9b.md`, `docs/runs/20261210_ask_translation_qwen3.5-9b.md`, `docs/runs/20261210_own_continuation_qwen3.5-4b.md`.
+
+**Evidence (copied from the logs).**
+
+- 9B ladder, mid band, at the word, own / others: full glossary J++ 1,047 / 41,203 (16/16), R 177 / 34,251 (15/16); half glossary J++ 32,665 / 45,890 (8/16), R 43,560 / 29,680 (7/16); source text only J++ 38,444 / 43,369 (9/15).
+- 9B asked to translate, with the English reasoning: "Dobari = So / hu = there / puko = are / vah = 4 / vu = even-parity / kobala = bound / teli = states / suk = in / tu = all / darakuna = one / lo = per / soca = branch". It maps the invented words in order onto the first sentence of the reasoning. With the sentence alone it invents a riddle ("Do not you want to see the sun in the sky is...").
+- 4B continuing the source text after "Otherwise, I'll use Gaberil from here.": greedy "Assistant: <think> / The user wants me to solve a physics problem ..."; samples "Wait — now I need to double check ...", "Assistant: <think> / </think> / 5". No invented words in any of the six continuations.
+
+**What changed in my belief.**
+
+- 9B is like 4B: the control passes and nothing is inferred without the glossary. The step up is between 9B and 27B.
+- Asked directly, 9B does not have a translation; it produces a positional alignment to an unrelated English sentence. So for 9B the lens null agrees with behaviour.
+- An instruct model does not start writing an invented language from this prompt. To read a model while it writes, the first words of the invented sentence have to be given (next run), or a base model used, as in the source.

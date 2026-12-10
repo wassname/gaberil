@@ -2,7 +2,26 @@
 
 <!-- drafted by Claude (PI), 2026-12-10; for wassname to edit -->
 
-## Q1. Can a lens on an open model read what the coined Gaberil words mean?
+The current summary is in the [README](../README.md#results-so-far); dated evidence is in the [journal](../RESEARCH_JOURNAL.md). This page keeps the first-run tables and the checks.
+
+## Q0. Glossary control and context steps (second runs)
+
+*Median rank of a word's meaning in the read at that word, J++ lens, middle layers; of 217,519, 1 is best. In brackets: the same meaning at the other words.*
+
+| Help given to the reader | Qwen3.5-4B | Qwen3.5-9B | Qwen3.6-27B |
+|:--|--:|--:|--:|
+| full glossary (control) | 1,365 (41,941) | 1,047 (41,203) | **24** (38,350) |
+| shuffled glossary | 2,035 (49,571) | 4,120 (44,025) | **181** (23,130) |
+| half the glossary; the other half is scored | 42,969 (41,287) | 32,665 (45,890) | 18,962 (41,130) |
+| one sentence of explanation | 47,196 (48,818) | 33,838 (45,690) | 27,087 (48,442) |
+| the source text only | 44,350 (44,752) | 38,444 (43,369) | 38,777 (47,150) |
+| *a real English word (lens check)* | *5 (32,866)* | *4 (20,852)* | *16 (14,421)* |
+
+<sub>Table: 15 to 17 invented content words per cell. For the last two help rows the meaning is Claude's guess from before any run. Logs: [4B](runs/20261210_ladder_qwen3.5-4b.md), [9B](runs/20261210_ladder_qwen3.5-9b.md), [27B](runs/20261210_ladder_qwen3.6-27b.md). The 27B reads of *count* and *change* in the last clause are in the README.</sub>
+
+Asked directly to translate, Qwen3.5-9B maps the invented words in order onto the first sentence of the reasoning ("So there are 4 even-parity bound states ..."): [log](runs/20261210_ask_translation_qwen3.5-9b.md). Left to continue the source text, Qwen3.5-4B writes English, not an invented language: [log](runs/20261210_own_continuation_qwen3.5-4b.md).
+
+## Q1. First runs: reads after each word, no control
 
 **No, except where a coined word is a visible cognate.** Qwen3.5-4B and Qwen3.5-9B read each Gaberil word as its surface string or as a foreign name. The English reasoning before the sentence changes the reads very little. The same lenses name real English words well, so the null is about the words and this reader, not about the lenses.
 

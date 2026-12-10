@@ -1,12 +1,12 @@
 """Run one of this project's scripts on a Modal GPU and copy its output directory back.
 
-    modal run --detach scripts/modal_run.py --script scripts/02_lens_readout.py --args "--model Qwen/Qwen3.6-27B --why '...'"
+    modal run --detach scripts/modal_run.py::main --script scripts/02_lens_readout.py --args "--model Qwen/Qwen3.6-27B --why '...'"
 
 The script must take `--out <dir>`. Output is copied to outputs/<run id>/ locally. Models and lenses are cached on a Volume.
 For a model larger than one GPU, fetch the weights on a CPU container first, then ask for several GPUs:
 
     modal run --detach scripts/modal_run.py::download --repo Qwen/Qwen3.5-122B-A10B
-    GABERIL_GPU=H100:4 modal run --detach scripts/modal_run.py --script ... --args "--model Qwen/Qwen3.5-122B-A10B ..."
+    GABERIL_GPU=H100:4 modal run --detach scripts/modal_run.py::main --script ... --args "--model Qwen/Qwen3.5-122B-A10B ..."
 """
 
 import os
