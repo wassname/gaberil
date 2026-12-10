@@ -69,7 +69,7 @@ None of ten tested. Qwen3 and OLMo 3 are nearest: 98% of their token boundaries 
 ## Checks on the lenses
 
 - J, J++, R on 4B and R on 9B are closer to the model's next-token distribution than the logit lens at middle depth (4B block 19: KL 3.3–4.6 nats against 8.5; 9B block 19: R 2.6 against 4.9).
-- J++ on 9B is not closer than the logit lens before block 7 or after block 19 (block 27: KL 5.0 against 3.0). The run's SHOULD for this failed. Its file reads block outputs 0–30 as the script assumes (`capture_point: block_output`), and it names real English words at median rank 5, so the wiring is likely right and this lens is not a next-token predictor at late depth.
+- J++ on 9B is not closer than the logit lens before block 7 or after block 19 (block 27: KL 5.0 against 3.0). The run's SHOULD for this failed. Its file reads block outputs 0–30 as the script assumes (`capture_point: block_output`), and it names real English words at median rank 5, so the script likely applies each map to the right block, and this lens is not a next-token predictor at late depth.
 - The S lens names the current input token at block 0 for 94% of English positions on 4B and 60% on 9B.
 
 ## Limits

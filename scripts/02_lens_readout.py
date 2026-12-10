@@ -169,7 +169,7 @@ def main(cfg: Config) -> None:
     say("SHOULD: at mid depth the J, J++ and R lenses agree with the model's own next token more often than the logit lens, and "
         "all rise toward 100% at the last blocks. ELSE the maps are read at the wrong block.")
     say("SHOULD: the S lens names the current input token at the first blocks (top-1 well above 50%), falling with depth. "
-        "ELSE the S read is wired wrong.\n")
+        "ELSE the S read uses the wrong map, block or embedding matrix.\n")
     grid = sorted({0, 1, 2, *range(3, n_layers - 1, max(1, n_layers // 8)), n_layers - 2})
     say("Forward lenses: share of English positions where the lens's top token is the model's own next-token choice.\n")
     say(md([{"block": layer, **{c["lens"]: c["top1"] for c in checks if c["layer"] == layer and c["lens"] != "S"}} for layer in grid], ".0%"))
