@@ -45,7 +45,18 @@ The lenses did not decode the words, so this is a guess. It uses the best one-wo
 
 <sub>Table: one or two reads per cell; a dash means only pieces of the spelling, or nothing usable; "?" marks a weak guess. J++ = top words pooled over blocks 23 to 45 of 64. O-lens = glosses it wrote at blocks 28 to 52. Bold rows have both lenses in agreement. 函数 = function; 他将 = he will. All reads: [J++](docs/runs/20261210_report_qwen3.6-27b.md), [O-lens](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
 
-Read as a sentence, the first clause is unknown, and the second is roughly: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five." That is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So this is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
+**Best translation.** First clause (`Dobari … soca:`): unknown. Second clause: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five."
+
+This is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So it is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
+
+<!-- The estimates below are Claude's (the model that ran the experiments), 2026-12-10. -->
+| Claim | Confidence | Why |
+|:--|:--|:--|
+| The second clause is, in gist, a restatement of the grader's method and the answer five | chances about even (50%) | It is the obvious thing to say there, `F` is kept, and the answer given is 5. The lenses add nothing to this beyond the context. |
+| The individual word meanings in the table are right | highly unlikely (20%) | The same word reads differently in two places, and nonsense words read the same. |
+| The first clause is translated | no guess | Every lens gives spelling only. |
+| Lenses on an outside model would translate a harder case, where the hidden text says something the context does not predict | remote (10%) | The reads follow the context. Hidden text that departs from the context would still read as what the context predicts. |
+| Lenses on the writer itself would work, if its invented words carry meaning for it | likely (60%) | When a model does hold a meaning for a strange word, the lenses show it: stated meanings, and the Lojban the 27B model wrote. Whether the writer's words carry meaning is not known; Anthropic calls them "illegible tokens". |
 
 ## The full prompt and the per-token reads (Qwen3.6-27B)
 
