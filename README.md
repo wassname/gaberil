@@ -88,10 +88,12 @@ Claude's estimates about what this implies for lenses and neuralese:
 | Claim | Confidence | Why |
 |:--|:--|:--|
 | The second clause is, in gist, a restatement of the grader's method and the answer five | chances about even (50%) | It is the obvious thing to say there, `F` is kept, and the answer given is 5. The lenses add nothing to this beyond the context. |
-| The individual word meanings in the table are right | highly unlikely (20%) | The same word reads differently in two places, and nonsense words read the same. |
+| The individual word meanings in the table are right | remote (10%) | The same word reads differently in two places, and nonsense words read the same. In the appendix a model reuses one invented sentence for three different answers, so invented words need not have fixed meanings at all. |
 | The first clause is translated | no guess | Every lens gives spelling only. |
-| Lenses on an outside model would translate a harder case, where the hidden text says something the context does not predict | remote (10%) | The reads follow the context. Hidden text that departs from the context would still read as what the context predicts. |
-| Lenses on the writer itself would work, if its invented words carry meaning for it | likely (60%) | When a model does hold a meaning for a strange word, the lenses show it: stated meanings, and the Lojban the 27B model wrote. Whether the writer's words carry meaning is not known; Anthropic calls them "illegible tokens". |
+| Lenses on an outside model would translate a harder case, where the hidden text says something the context does not predict | remote (5%) | The reads follow the context. In the appendix, an invented reply read with no prompt before it gives the right answer no more often than guessing. |
+| Lenses on the writer itself pick the right content out of a list of candidates, for content it is expressing | highly likely (80%) | Appendix: 54% to 92% right against 7% by guessing, on a 9B model. The read follows the line being written. |
+| Lenses on the writer itself show the content with no list of candidates | unlikely (25%) | Appendix: the raw readout is spelling, and with no list the answer is in the top six words on 3% to 15% of lines. |
+| Lenses on the writer itself show a reasoning step that it does not express | highly unlikely (20%) | Appendix runs: an unspoken middle step was found 21% of the time against 8% by guessing. |
 
 ## Results-full: The full prompt and the per-token reads (Qwen3.6-27B)
 
