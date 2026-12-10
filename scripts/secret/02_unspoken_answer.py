@@ -121,7 +121,7 @@ def main(cfg: Config) -> None:
             outs += [row[len(prompt_ids):].tolist() for row in g]
         return outs
 
-    def clean(gen: list[int]) -> list[int]:
+    def tokens_before_end_of_turn(gen: list[int]) -> list[int]:
         """The reply's tokens up to the end-of-turn token."""
         stop = [i for i, t in enumerate(gen) if t in tok.all_special_ids]
         return gen[:stop[0]] if stop else gen
@@ -143,7 +143,7 @@ def main(cfg: Config) -> None:
             for cond, template, n in (("say", SAY, cfg.n_say), ("unrelated", DONT, cfg.n_unrelated)):
                 prompt_ids = chat(template.format(setup=setup, thing=thing))
                 for gen in generate(prompt_ids, n, cfg.max_new_tokens):
-                    gen = clean(gen)
+                    gen = tokens_before_end_of_turn(gen)
                     reply = tok.decode(gen)
                     if not gen or leak.search(reply):
                         dropped[cond] += 1
@@ -156,7 +156,7 @@ def main(cfg: Config) -> None:
         setup = TWO_STEP_Q.format(place=place)
         prompt_ids = chat(THINK.format(setup=setup))
         for gen in generate(prompt_ids, 2 * cfg.n_say, cfg.max_new_tokens + 20):
-            reply = tok.decode(clean(gen))
+            reply = tok.decode(tokens_before_end_of_turn(gen))
             m = re.search(r"Answer:\s*\**\s*(?:New\s+)?([A-Za-z]+)", reply)
             thinking = reply[:m.start()] if m else ""
             if not m or m.group(1).lower() != final or not thinking.strip() or leak.search(thinking):
