@@ -31,9 +31,11 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 ## Results so far
 
-The lenses can read an invented word's meaning when the model has one. As a control, we put a glossary of my own guessed meanings before the text ("laxa = grid", and so on). This tells the model the answer on purpose, so these runs say nothing about what Gaberil means; they only test whether a lens can show a meaning that the model holds. The lenses then read each word's glossary meaning at that word, and with a shuffled glossary they read the shuffled meaning, so the read follows the meaning the model was given and not the spelling. The late layers of the token before a word also show the word that the model is about to write.
+Every result in this section uses Anthropic's text only as the prompt. The model is told nothing about what the invented words mean.
 
-Without a glossary, the readers get almost nothing. Qwen3.5-4B, 9B and 122B read the invented words as pieces of their spelling and as foreign names. Qwen3.6-27B does the same for most words, but at two words of the last clause it reads English words from the reasoning above:
+Three of four readers get nothing. Qwen3.5-4B, 9B and 122B read every invented word as pieces of its spelling or as foreign names. The one exception in all of them is `valure`, which reads as *value* from its spelling.
+
+One reader, Qwen3.6-27B, reads English at a few words of the second clause:
 
 *What the J++ lens reads at each word of the last clause, Qwen3.6-27B, later-middle layers, no glossary.*
 
@@ -51,9 +53,7 @@ Without a glossary, the readers get almost nothing. Qwen3.5-4B, 9B and 122B read
 
 <sub>Table: most frequent top words of the reads over blocks 42 to 56 of 64. Translations in brackets are mine. The J lens agrees on both bold rows. Full tables: [docs/runs/20261210_ladder_qwen3.6-27b.md](docs/runs/20261210_ladder_qwen3.6-27b.md).</sub>
 
-The English reasoning above the sentence says the grader "counts sign changes", which "gives a total of five". So the 27B model appears to take the last clause as roughly "so the count of changes ... is five". This is the reader's guess from context. It is not shown to be what the writer meant, and it covers two words of 31. A score that uses none of my guesses finds the same two words and no others, and none when the invented words are moved or the English is removed. The larger Qwen3.5-122B does not show these two reads.
-
-Put together, this is all the translation the 27B reads support. A dash is a word that reads only as its spelling, with or without the English before it.
+Put together, this is all the translation the 27B reads support. A dash is a word that reads only as its spelling.
 
 | | |
 |:--|:--|
@@ -65,27 +65,22 @@ Put together, this is all the translation the 27B reads support. A dash is a wor
 
 <sub>Table: Qwen3.6-27B, J++ lens, blocks 39 to 56 of 64. A word is filled in when an English word is among its most frequent top reads with the English reasoning before the sentence and not with the sentence alone; `valure` is the exception, which reads as *value* either way. Reads behind each cell: `laxa` (first) "的位置 (position), 位置, Location"; `ro` "then"; `F` "Func, Function, 函数 (function)"; `kobala` and `laxa` (second) as in the table above.</sub>
 
-The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". The same invented word `laxa` reads as *position* once and as *change* once, which a word-for-word language would not do. So this is the reader lining the clause up with the English, not decoding the words.
+The filled words follow the order of the English sentence above the Gaberil, so the reader seems to take the second clause as a restatement of it: roughly "… the values of F at the fixed positions, then counts the changes …". Only the filled words come from the lens.
 
-*How well the lenses find a word's meaning as the help is removed (J++ lens; rank of the meaning among 217,519 words, 1 is best, median over the invented content words).*
+How much to trust it:
 
-| Help given to the reader | Qwen3.5-4B | Qwen3.6-27B | Qwen3.5-122B | Same meaning at other words |
-|:--|--:|--:|--:|--:|
-| full glossary (control) | 1,365 | **24** | **45** | 14,000 to 42,000 |
-| shuffled glossary (read should follow the glossary) | 2,035 | **181** | **189** | 15,000 to 50,000 |
-| half the glossary; rank of the other half | 42,969 | 18,962 | 18,045 | 23,000 to 41,000 |
-| one sentence saying it is English with every word replaced | 47,196 | 27,087 | 16,347 | 29,000 to 49,000 |
-| the source text only | 44,350 | 38,777 | 21,805 | 41,000 to 47,000 |
-| *a real English word (lens check)* | *5* | *16* | *25* | |
+- It is specific. With the invented words moved to other positions, or with the English removed, none of these reads appear. A score against the words of the English reasoning finds `kobala` → Counts and `laxa` → Change and nothing for an unrelated word list.
+- It is small and not repeated. It is two clear words and four weaker ones of 31, on one model. The larger 122B model does not show it.
+- It is the reader's guess, not a decoding. The same word `laxa` reads as *position* once and as *change* once. The reader is lining the clause up with the English above it.
 
-<sub>Table: read at the last token of each word, in the layers where that model shows a given meaning best (middle layers; for 122B the later layers). For the last two help rows the "meaning" is my guess from before any run, so a wrong guess hides a correct read (it scored `kobala` as "grader"). The last column is the range over the three models; a rank only means something beside its own model's value there. All numbers per model: [docs/results.md](docs/results.md).</sub>
+So the invented language is not translated. The first clause reads as nothing on every model.
 
-When the model continues the invented sentence itself, it sometimes switches to a constructed language it knows. Given the source text and the first clause of the Gaberil, Qwen3.6-27B continued one sample in Lojban, and there the lens gives the meaning of the words as the model writes them (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). For strings it made up, the lens gives a cognate at most. [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
+Side observations:
 
-What limits this, and what is next:
+- When Qwen3.6-27B continues the invented sentence itself, one sample in five drifts into Lojban, a real constructed language, and the lens gives the meaning of those words (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
+- Check that the lenses work: if the prompt states a meaning for each invented word, the lenses read that stated meaning at the word, whatever the word is. This tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
 
-- The readers are not the writer, so a read is the reader's interpretation. A larger reader did not read more: 122B reads less than 27B. Next: two other models of about 30B with published lenses, OLMo-3-32B and Gemma-4-31B, to see whether the 27B reads repeat.
-- Not yet done: the O-lens.
+Next: two other models of about 30B with published lenses, OLMo-3-32B and Gemma-4-31B, to see whether the 27B reads repeat; and the O-lens.
 
 ## Tokenizer
 
