@@ -55,14 +55,16 @@ This is close to the English a few lines above it ("It samples F on a fixed grid
 - Read it with every lens that is published for that model (list below).
 - Simulate writing it. We give the open model the same text, so that it is in the state of a model that writes this sentence, and read out what it is thinking at each word and just before each word.
 
-| Lens | What it reads from the state at one token | Source |
-|:--|:--|:--|
-| logit lens | the next word, as if this layer were the last | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
-| J-lens | what the state makes the model say later | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
-| J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
-| R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+| Lens | What it reads from the state at one token | Models we read with it | Source |
+|:--|:--|:--|:--|
+| logit lens | the next word, as if this layer were the last | all seven | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
+| J-lens | what the state makes the model say later | Qwen3.5-4B, Qwen3.6-27B, Qwen3-32B, OLMo-3-32B, Llama-3.3-70B | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
+| J++ lens | the same, more reliable in early layers | Qwen3.5-4B, 9B and 122B, Qwen3.6-27B, OLMo-3-32B | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
+| R-lens | the same, with a modified backward pass | Qwen3.5-4B and 9B | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| S-lens | which input words would produce the state | Qwen3.5-4B and 9B | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| O-lens | a description of the state in prose, written by a trained adapter | Qwen3.6-27B | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+
+<sub>Table: a lens has to be fitted for each model, and we used the published ones, so no model has all six. Qwen3.6-27B, the model in the main tables, has the logit lens, J, J++ and the O-lens. The R and S reads of the Gaberil sentence on the smaller models are in [docs/results.md](docs/results.md); they give spelling fragments.</sub>
 
 
 ## Run
