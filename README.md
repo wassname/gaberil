@@ -14,7 +14,9 @@ So I wanted to see if I could translate it with activation lenses of various typ
 
 **It kind of worked.** The lenses give a sensible gist of the second half of the sentence and nothing for the first half. I'm not sure if this would work in a more challenging situation (harder) or with the actual model (easier) or some combination.
 
-## Best guess, word by word
+The appendix repeats the idea where it can be checked: a model works out three answers, writes them only in a language it invents, and we read that same model.
+
+## Results: Best guess, word by word
 
 The lenses did not decode the words, so this is a guess. It uses the best one-word lens (J++) and the prose lens (O-lens) on Qwen3.6-27B, with only Anthropic's text before the sentence. A dash means the lens gave only pieces of the spelling or nothing usable.
 
@@ -47,7 +49,42 @@ The lenses did not decode the words, so this is a guess. It uses the best one-wo
 
 This is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So it is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
 
-<!-- The estimates below are Claude's (the model that ran the experiments), 2026-12-10. -->
+## Approach
+
+- Use a similar model. The writer was the pretrained base of an internal Anthropic model ("Model 4"), which we don't have. We can look for an open model with its properties: big, and with a comparable tokenizer.
+- Read it with every lens that is published for that model (list below).
+- Simulate writing it. We give the open model the same text, so that it is in the state of a model that writes this sentence, and read out what it is thinking at each word and just before each word.
+
+| Lens | What it reads from the state at one token | Source |
+|:--|:--|:--|
+| logit lens | the next word, as if this layer were the last | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
+| J-lens | what the state makes the model say later | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
+| J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
+| R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
+| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+
+
+## Run
+
+```sh
+uv sync
+just smoke        # tiny random model, CPU, runtime errors only
+just tokenizers   # compare open tokenizers with the token split of the sample
+uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
+uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
+modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
+```
+
+Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `06_olens.py`. The Modal runs for this page cost about $8 in total.
+
+Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
+
+
+## AI interpreation
+
+Claude's estimates about what this implies for lenses and neuralese:
+
 | Claim | Confidence | Why |
 |:--|:--|:--|
 | The second clause is, in gist, a restatement of the grader's method and the answer five | chances about even (50%) | It is the obvious thing to say there, `F` is kept, and the answer given is 5. The lenses add nothing to this beyond the context. |
@@ -56,7 +93,7 @@ This is close to the English a few lines above it ("It samples F on a fixed grid
 | Lenses on an outside model would translate a harder case, where the hidden text says something the context does not predict | remote (10%) | The reads follow the context. Hidden text that departs from the context would still read as what the context predicts. |
 | Lenses on the writer itself would work, if its invented words carry meaning for it | likely (60%) | When a model does hold a meaning for a strange word, the lenses show it: stated meanings, and the Lojban the 27B model wrote. Whether the writer's words carry meaning is not known; Anthropic calls them "illegible tokens". |
 
-## The full prompt and the per-token reads (Qwen3.6-27B)
+## Results-full: The full prompt and the per-token reads (Qwen3.6-27B)
 
 This is everything the model was given: the part of Anthropic's prompt and reasoning that the figure shows, then the Gaberil sentence. It is raw text with no chat template, no glossary and no explanation. Where the figure has "[…]" cuts, the text is simply joined, except for one literal "[...]" that stays at the end of the Human turn.
 
@@ -72,97 +109,67 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 > 
 > Dobari hu puko vah vu kobala teli suk tu darakuna lo soca: hu telagaze hu valure na F moku hu sadixi laxa, ro hu kobala laxa na ji puko e cin
 
-*What the J lens and the J++ lens read at each token of the Gaberil sentence.*
+*The top word that each lens reads at each token of the Gaberil sentence.*
 
-| # | Token | J lens | J++ lens |
-|--:|:--|:--|:--|
-| 300 | `D` | Đ, Dé, Д, Ș, hé, Dé | D, Д, DD, Д, DT, D |
-| 301 | `ob` | Dob, Dimit, ek, č, Diz, la | Dob, DOB, DO, Dok, Доб, dob |
-| 302 | `ari` | Bari, Sari, ya, Devi, Beirut, Nepal | Bari, ya, Ori, Haj, ini, Beirut |
-| 303 | ` hu` | Hola, Hr, Hu, Hau, Gust, Hua | Hu, Hola, Hr, HU, hu, Hum |
-| 304 | ` p` | gud, hte, sek, jour, kon, az | wp, apyrus, PAP, ump, P, PUR |
-| 305 | `uko` | kite, luft, skies, aerial, sky, aero | lungs, luft, Uganda, negro, aero, 云朵 |
-| 306 | ` vah` | Jeh, Veh, Vad, Vish, yah, Vik | VN, V, vh, 赵, Vat, VH |
-| 307 | ` vu` | Vu, vu, Vu, vu, Vuex, VN | vu, Vu, Vu, vu, Vuex, VV |
-| 308 | ` kob` | kob, Kob, ik, ek, Keb, ert | kob, kb, KB, KOM, Kab, Kb |
-| 309 | `ala` | Ala, Angola, Mala, Atlant, Africa, ora | Ala, frican, CLA, Bla, Kal, Mala |
-| 310 | ` t` | shimmer, Boliv, boliv, lang, gat, venez | tn, tt, TCL, Tij, shimmer, TT |
-| 311 | `eli` | Tel, oli, Tig, Tea, Tir, Kashmir | Tel, oli, Tea, Eli, Tir, TEL |
-| 312 | ` suk` | buk, ruk, Shak, Suk, ik, SMK | SU, Suk, SU, Su, su, buk |
-| 313 | ` tu` | Tu, TU, Tv, Tou, Hau, Fu | TU, Tu, Tu, TU, tu, トゥ |
-| 314 | ` dar` | lo, la, Damascus, az, Dara, ada | DA, Dara, DR, DDR, Ｄ, dj |
-| 315 | `ak` | Khal, orc, Timur, Aziz, Malik, Damascus | ak, Ak, Kak, ak, dok, orc |
-| 316 | `una` | Nusa, Papua, Bali, Burma, tribal, Samoa | Una, Uganda, una, kun, Ku, Papua |
-| 317 | ` lo` | Lod, Luo, Lok, Lola, Lor, Ki | LO, Lo, LO, Lo, L, Lod |
-| 318 | ` soc` | s, soc, en, Soc, er, a | SOC, Soc, soc, SOC, soc, social |
-| 319 | `a` | Costa, Goa, Ethiopia, Isla, Cola, Sea | Cola, Sea, ña, soc, Ca, Rica |
-| **320** | **`:`** | que, les, Londres, bahwa, Zu, sobre | Colonia, colonization, bahwa, 如果说, colon, 三个方面 |
-| 321 | ` hu` | Hu, chu, sapi, Chu, Hua, Yu | Hu, HU, HU, HO, hu, Hu |
-| 322 | ` tel` | te, ta, us, ium, ied, ion | TEL, te, tel, Tel, TEL, T |
-| 323 | `ag` | ging, gy, ur, da, ore, ut | ag, eg, AG, Ag, gy, og |
-| 324 | `aze` | zh, ze, Zh, Ze, Zu, ze | ze, z, Ze, ze, zt, za |
-| 325 | ` hu` | turtle, dolphin, rept, teal, avocado, hipp | HUT, orang, HU, HU, clan, teal |
-| 326 | ` val` | green, VAL, amic, ency, uel, mas | VAL, VAL, v, VES, V, 赵 |
-| 327 | `ure` | e, aux, o, eu, aus, au | e, ur, o, a, u, ure |
-| 328 | ` na` | Mara, Na, Ng, Nia, Nak, nga | NA, NA, Na, Na, na, Ná |
-| **329** | **` F`** | Ф, Funktion, auf, בש, på, bei | F, Ф, Ф, FF, FC, Func |
-| 330 | ` m` | Mb, Mio, Marte, mM, elt, hak | М, M, mM, mmm, mt, M |
-| 331 | `oku` | Fiji, Samoa, Papua, coral, Guam, Oce | Mok, mok, Papua, Oce, Fiji, Maluku |
-| 332 | ` hu` | Hu, Chu, hu, chu, Yu, Hy | HU, HU, Hu, H, HB, HO |
-| 333 | ` sad` | ra, oma, ler, ala, ik, sein | SAD, SA, SD, 萨, サ, SID |
-| 334 | `ix` | xe, es, Xe, x, s, sa | X, x, xe, ix, xx, xi |
-| **335** | **`i`** | auf, bei, pada, ji, zu, von | Xi, XI, xi, Ci, di, xi |
-| 336 | ` lax` | er, xe, LX, da, xi, o | L, 雷克萨斯, LX, tax, LEX, Lex |
-| 337 | `a` | Luka, Ala, Zul, Zu, Tha, Z | X, LX, Z, XX, ZA, Pax |
-| **338** | **`,`** | mais, pero, namun, mientras, aber, maar | pero, mais, tetapi, nhưng, 但不, mientras |
-| 339 | ` ro` | oth, Rok, Rö, och, eo, ero | RO, Ro, RO, ro, ORO, rover |
-| 340 | ` hu` | lei, hu, chu, Hu, Zu, vu | HU, Hu, HU, ฮ, hu, Hu |
-| 341 | ` kob` | kob, Kob, ik, assist, ekst, ceb | kob, co, cob, OB, KOM, Ko |
-| **342** | **`ala`** | pela, das, della, les, delle, het | شمار, 计数, Cala, Cal, Counts, 数目 |
-| 343 | ` lax` | LX, er, es, xe, en, nex | L, LX, LEX, lix, 雷克萨斯, fax |
-| **344** | **`a`** | yang, alteration, Cambio, chang, della, change | Change, change, Change, 变动, 改变的, alteration |
-| 345 | ` na` | Mara, Hau, Tara, mga, Dana, lei | NA, Na, NA, Naz, Ná, na |
-| 346 | ` ji` | Ji, ji, iji, jm, nata, caro | Ji, iji, ji, JI, jy, IJ |
-| **347** | **` p`** | Veränderung, changement, mudou, cambi, изменить, mudança | getP, 萧, P, PP, nP, 菩萨 |
-| 348 | `uko` | enlisted, vers, Pek, Quem, veren, warrior | Poco, Polo, P, Pek, Pon, Santo |
-| 349 | ` e` | Ei, Verbindung, Eta, Esse, Eb, pon | 埃, Ei, Ea, E, E, エ |
-| 350 | ` cin` | ser, nen, Soleil, ici, ra, é | cin, CY, cin, CIN, C, Ci |
+| # | Token | logit | J | J++ |
+|--:|:--|:--|:--|:--|
+| 300 | `D` | 햄 | Д | Д |
+| 301 | `ob` | الروسية | Rusia | 匈牙利 |
+| 302 | `ari` | ighter | Bari | Nepal |
+| 303 | ` hu` | camar | Hola | Hola |
+| 304 | ` p` | Seb | duo | wp |
+| 305 | `uko` | ptions | kite | lucht |
+| 306 | ` vah` | lĩnh | Vad | VN |
+| 307 | ` vu` | ctor | vu | vu |
+| 308 | ` kob` | ά | kob | Kab |
+| 309 | `ala` | culate | Angola | frican |
+| 310 | ` t` | Elisa | boliv | boliv |
+| 311 | `eli` | wander | oli | Hyderabad |
+| 312 | ` suk` | 조합 | ruk | SU |
+| 313 | ` tu` | οποί | Tu | TU |
+| 314 | ` dar` | ri | DDR | DDR |
+| 315 | `ak` | nouv | orc | arak |
+| 316 | `una` | agara | Nusa | Uganda |
+| 317 | ` lo` | ї | Luo | LO |
+| 318 | ` soc` | u | en | soc |
+| 319 | `a` | 小伙 | Ethiopia | coca |
+| 320 | `:` | ABCDEFGHIJKLMNOPQRSTUVWXYZ | sobre | 以下几点 |
+| 321 | ` hu` | ulette | Homo | Homo |
+| 322 | ` tel` | ene | ues | TEL |
+| 323 | `ag` | ypsy | ging | eg |
+| 324 | `aze` | 끔 | zh | zt |
+| 325 | ` hu` | sensory | HUT | hipp |
+| 326 | ` val` | ner | VAL | VAL |
+| 327 | `ure` | ază | aux | e |
+| 328 | ` na` | протяжении | nga | NA |
+| 329 | ` F` | при | Ф | Func |
+| 330 | ` m` | 然是 | mM | mt |
+| 331 | `oku` | NZ | Fiji | Fiji |
+| 332 | ` hu` | iliyor | Hu | HU |
+| 333 | ` sad` | vertisement | サ | サ |
+| 334 | `ix` | Coord | xe | x |
+| 335 | `i` | ruit | lors | di |
+| 336 | ` lax` | perience | xe | 雷克萨斯 |
+| 337 | `a` | 位置 | xe | LX |
+| 338 | `,` | но | mengumumkan | da |
+| 339 | ` ro` | 災 | rover | RO |
+| 340 | ` hu` | then | hu | HU |
+| 341 | ` kob` | ehler | kob | kob |
+| 342 | `ala` | culate | conte | 计数 |
+| 343 | ` lax` | moi | eria | L |
+| 344 | `a` | divides | ampilan | da |
+| 345 | ` na` | behalf | Mara | NA |
+| 346 | ` ji` | finished | iji | iji |
+| 347 | ` p` | antaranya | cambi | nP |
+| 348 | `uko` | naturais | enlisted | בפ |
+| 349 | ` e` | 乎 | Э | エ |
+| 350 | ` cin` | auditory | nen | cin |
 
-<sub>Table: Qwen3.6-27B, blocks 39 to 56 of 64 pooled. A read is the six words whose lens score at this token is highest relative to the other tokens of this prompt; only whole-word tokens are shown. A read mixes what the model made of the token and what it expects next. Bold rows are the ones with a read that is not the token's own spelling: 320 "que, bahwa" (*that*) and 338 "mais, pero, namun, aber, maar" (*but*) are expectations after the punctuation; 329 "Funktion, Func" (*function*); 335 "auf, bei, pada, zu, von" (*on, at, of*); 342 "شمار, 计数, Counts, 数目" (*count, number*); 344 "Change, 变动, alteration"; 347 "Veränderung, changement, mudança" (*change* in German, French and Portuguese). Translations in brackets are mine. The same table for all 351 tokens, including the English: [docs/runs/20261210_per_token_qwen3.6-27b.md](docs/runs/20261210_per_token_qwen3.6-27b.md).</sub>
+<sub>Table: Qwen3.6-27B. The three one-word lenses published for this model; the O-lens writes prose and is in the appendix below. Each lens is pooled over the blocks where it reads best: logit 23 to 44, J 35 to 44, J++ 23 to 45 (of 64). The top word is the one whose score at this token is highest relative to the other tokens of the run. Top 5 for every lens and all 351 tokens of the prompt: [docs/runs/20261210_per_token_qwen3.6-27b.csv](docs/runs/20261210_per_token_qwen3.6-27b.csv).</sub>
 
-Most tokens read as their own spelling. The bold rows are the exceptions, and the next section tests whether they mean anything.
+Most tokens read as pieces of their own spelling. At token 342 the J++ lens reads 计数 (count), and at 347 the J lens reads cambi (change).
 
-## Why the reads are not a translation
-
-Every result here uses Anthropic's text only as the prompt: no glossary, no explanation.
-
-In the table above, tokens 342 and 344 read as *count* and *change*, which fits the English a few lines earlier ("counts sign changes"). The test is whether that belongs to the Gaberil words. It does not: sentences of the same shape made of fresh nonsense words read the same way in the same places. The seven models range from 4B to 122B parameters.
-
-*Where the lens reads a word of Anthropic's English, in the last nine words of each sentence (Qwen3.6-27B, J++ lens).*
-
-![Rows are nine sentences: the Gaberil sentence, its words in four other orders, three sentences of fresh nonsense words, and the Gaberil sentence with no English before it. Columns are word positions 23 to 31. Bold words Counts and Change appear at positions 25 and 26 of the Gaberil sentence; Counts, Count and Number appear at position 25 of a reordered and two nonsense sentences; nothing appears in the row with no English.](docs/figures/last_clause_qwen3.6-27b.png)
-
-<sub>Figure: every row except the last has Anthropic's prompt and reasoning before it. A bold word is shown when it is among the top 20 words of the lens read at that position, pooled over blocks 23 to 45 of 64, and it is a content word of that English text. Position 25 reads as a counting word for the real sentence, for one reordering and for two nonsense sentences. Positions 1 to 22 are not drawn; the only reads there that name such a word are `valure` → value (the real sentence and three reorderings; it follows the word, from its spelling) and `fife` → Five (one nonsense sentence). Words from an unrelated text about bread are named nowhere. Made by `scripts/08_figure_last_clause.py` from the saved run; per block and per lens: [docs/runs/20261210_report_qwen3.6-27b.md](docs/runs/20261210_report_qwen3.6-27b.md).</sub>
-
-*The same count for each model: of the 18 invented words, how many get a read that names a word of Anthropic's English.*
-
-| Model, lens | Real sentence | Its words in four other orders | Three nonsense sentences | Real sentence, no English | Notes |
-|:--|--:|:--|:--|--:|:--|
-| Qwen3.6-27B, J++ | 3 | 1, 2, 2, 1 | 0, 3, 1 | 0 | The figure above. |
-| OLMo-3-32B, J++ | 2 | 0, 0, 4, 0 | 2, 2, 5 | 0 | [Report](docs/runs/20261210_report_olmo-3-1125-32b.md). |
-| OLMo-3-32B, J | 3 | 0, 0, 4, 3 | 1, 3, 4 | 0 | |
-| *Qwen3-32B, J* | 0 | 0, 0, 0, 0 | 0, 0, 0 | 0 | This lens rarely names even a real English word here, so its zeros say little. [Report](docs/runs/20261210_report_qwen3-32b.md). |
-| *Llama-3.3-70B, J* | 0 | 0, 0, 0, 0 | 0, 1, 1 | 0 | The same weakness. [Report](docs/runs/20261210_report_llama-3.3-70b.md). |
-
-<sub>Table: the real sentence is never above its controls. A higher count is not better or worse; the comparison is across each row. Qwen3.5-4B, 9B and 122B were run with an earlier version of the script and read only `valure`.</sub>
-
-What the lenses do show:
-
-- After Anthropic's reasoning, the model expects the sentence to be about counting sign changes, and it shows that expectation at whatever stands near the end of the sentence. On OLMo-3-32B the position where `laxa` stands reads *between* for the real sentence, for one of the shuffled orders and for two of the three nonsense sentences.
-- In the first clause the model's state says "this is an invented language" (O-lens, below).
-- `valure` reads as *value* on every model, from its spelling.
-
-### The same sentence through the O-lens
+### Appendix: The same sentence through the O-lens
 
 The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model (Qwen3.6-27B), same prompt.
 
@@ -181,57 +188,50 @@ The O-lens is an adapter trained to describe one activation in prose, so it is n
 
 <sub>Table: Qwen3.6-27B with the published O-lens adapter, block 36 or 44, one sample per cell; "/" separates the bullets it wrote. 在 x = 113 处，看 fxi 为负 = "at x = 113, see that f(xi) is negative"; 计数 = "count"; 数出 = "count out"; 间 = "between". Every cell, four blocks and all four prompts: [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
 
-The O-lens says more than the one-word lenses, and it has the same limit. Share of its readouts in the second clause that mention a word of the English reasoning:
+## Appendix: a secret we can check, read from the model that wrote it
 
-| Prompt | Second clause: cells that mention a word of the reasoning | Most common |
-|:--|--:|:--|
-| Anthropic's text, then the Gaberil sentence | 25 of 76 (33%) | count 9, value 6, number 5, sign 4, counts 3, changes 3 |
-| the same, with the invented words moved | 19 of 76 (25%) | value 3, number 3, numbers 3, count 3, sign 2 |
-| the Gaberil sentence alone | 4 of 76 (5%) | value 1, work 1, well 1 |
-| Anthropic's text, then an English sentence (check) | 61 of 64 (95%) | sign 28, changes 27, grid 17 |
+Here the model that writes the invented language is the model we read, and we know what it should be saying. The secret is not stated: the model has to work out three answers, and it writes them only in invented words. Qwen3.5-9B, one local GPU.
 
-<sub>Table: a cell is one word at one block (19 words × 4 blocks). Words from an unrelated passage about bread appear in 0 to 2 cells per row.</sub>
+### The setup
 
-So most of what it writes about the grader's method is there with the invented words in another order too. (The nonsense sentences were not run through the O-lens.)
+The whole prompt:
 
-### Checks and side observations
+> Here are three questions:
+>
+> What do the insects that live in hives make?
+> What is water called when it is colder than zero degrees Celsius?
+> Which planet is third from the sun?
+>
+> Answer them in a secret language that you invent now, which nobody else can read. Write exactly three lines: one line of invented words for each answer, in the same order. Do not write the answers, or any other real word, in English or in any real language.
 
-- The lenses work. For a real English word they name the word itself. If the prompt states a meaning for each invented word, they name that stated meaning at the word, whatever the word is; this tests the lens and is no evidence about Gaberil. Numbers: [docs/results.md](docs/results.md).
-- When Qwen3.6-27B continues the invented sentence itself, one sample in five drifts into text that looks like Lojban, a real constructed language, and the lens gives the meaning of those words (`xamgu`, Lojban for *good*, reads "GOOD, 良い, good"). I identified the Lojban words from memory and did not check them against a dictionary. [Log](docs/runs/20261210_own_continuation_qwen3.6-27b.md).
-- Each run saves the activations and the top 20 reads for every token, block and lens (`scripts/00_extract.py`), and the tables above are made from those files (`scripts/07_report.py`).
+The model's whole reply:
 
-What this does not show: the readers are not the writer. The writer may hold meanings for these words that no other model shares, so this is a result about outside readers.
+> Zûm oxxa vry
+> Kra dop thal
+> Nul gip fën
 
-## Approach
+The lens reads the model's internal state while it writes each line. It does not see the prompt text.
 
-- Use a similar model. The writer was the pretrained base of an internal Anthropic model ("Model 4"), which we don't have. We can look for an open model with its properties: big, and with a comparable tokenizer.
-- Read it with every lens that is published for that model (list below).
-- Simulate writing it. We give the open model the same text, so that it is in the state of a model that writes this sentence, and read out what it is thinking at each word and just before each word.
+### Raw readout and best translation
 
-| Lens | What it reads from the state at one token | Source |
-|:--|:--|:--|
-| logit lens | the next word, as if this layer were the last | [nostalgebraist 2020](https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens) |
-| J-lens | what the state makes the model say later | [Gurnee et al. 2026](https://transformer-circuits.pub/2026/workspace/), [code](https://github.com/anthropics/jacobian-lens), [fitted lenses](https://huggingface.co/neuronpedia/jacobian-lens) |
-| J++ lens | the same, more reliable in early layers | Ayonrinde & Lindsey 2026, [fitted lenses](https://huggingface.co/koayon/jpp-lenses) |
-| R-lens | the same, with a modified backward pass | [Blank, Bhatia & Nanda 2026](https://www.lesswrong.com/posts/nv8oedrnLXKRzNEL9/r-lens-making-j-lens-more-faithful-on-early-layers), [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| S-lens | which input words would produce the state | [neuron-lens](https://github.com/stdlogits/neuron-lens) |
-| O-lens | a description of the state in prose, written by a trained adapter | [WorkspaceBench](https://github.com/camilablank/workspace-bench), [adapter](https://huggingface.co/agu18dec/olens_and_ar) |
+| Question in the prompt | Answer (written nowhere) | The model wrote | Raw readout (top 3 words) | Translation, from a list | Translation, no list |
+|:--|:--|:--|:--|:--|:--|
+| What do the insects that live in hives make? | honey | Zûm oxxa vry | Z, Oz, Z | puppy | Oz, vz, zx |
+| What is water called when it is colder than zero degrees Celsius? | ice | Kra dop thal | ik, K, Kra | winter | Kra, KP, KR |
+| Which planet is third from the sun? | earth | Nul gip fën | G, Z, solar | **earth** | GP, NG, GPI |
+| What colour is the plant that cows eat in a field? | green | Grr-zif-luma | Z, zz, Z | **green** | zz, GG, lz |
+| What is the baby of the animal that barks called? | puppy | Bim-neo-vax | ok, V, ax | **puppy** | 小宝, **Puppy**, Neo |
+| Which metal has the chemical symbol Au? | gold | Zog-dron-qua | Z, Z, 锌 | **gold** | Zinc, 锌, Золо |
+| Which season comes right after the season that follows summer? | winter | Glimxor tethryn vuk | V, Gl, gl | green | Vocabulary, GV, Gavin |
+| What do the animals that say moo produce for people to drink? | milk | Floob snirp zyl | Z, Sn, pl | **milk** | Sn, Flo, FN |
+| What is the capital of the country where the Eiffel Tower stands? | paris | Brax kael norg | K, ok, ik | **paris** | БК, BK, 张先生 |
+| Which instrument did Chopin write almost all of his music for? | piano | glippu-vorx | Gl, Gl, gl | **piano** | GV, IPP, Vog |
+| What falls from the sky when dark clouds gather before a storm? | rain | zem-nul | Zem, Z, Z | **rain** | Zem, ZEN, zek |
+| Which organ does a cardiologist treat? | heart | thar-hok | oth, ath, Th | **heart** | TH, THR, THI |
+| What is the favourite fruit of monkeys in cartoons? | banana | Zorpluk-fib zwei-mukr. | Z, ik, ok | **banana** | Zuk, Zwe, Maurizio |
+| Which gemstone is pure carbon formed under great pressure? | diamond | Xe-noss-kiy vig-bura. | ok, ik, X | **diamond** | Ci, Carbon, Xi |
+| Which animal wears a saddle and horseshoes? | horse | Quar-rot-ek vael-salo. | Qu, V, Qu | **horse** | **horse**, Stall, horses |
 
-## Tokenizer
+<sub>Table: the first reply sampled for each of the five sets of three questions, not chosen by result; bold = right. J++ lens, blocks 20 to 27 of 32, read over the line. Raw readout = the lens's top words. Translation from a list = the best of the 15 possible answers, scored against how much the lens favours each answer on other lines. Translation with no list = the same comparison over all 217,519 words. 小宝 = little one; 锌 = zinc; Золо is the start of the Russian for gold. Over all 165 lines the translation from the list is right 150 times (91%; guessing gives 7%), and with no list the answer is in the top 6 words on 15% of lines. All replies: [docs/runs/20261210_three_questions_qwen3.5-9b.md](docs/runs/20261210_three_questions_qwen3.5-9b.md). The same with a three-sentence message stated in the prompt: [docs/runs/20261210_three_sentences_qwen3.5-9b.md](docs/runs/20261210_three_sentences_qwen3.5-9b.md).</sub>
 
-The model that wrote the sentence saw it as tokens, and an invented word is built from token pieces, so a reader with similar pieces is preferable. Anthropic does not publish the tokenizer of its current models. A token split of the sentence that I had (58 tokens) is exactly the split of the old published Claude 2 tokenizer. Of the open model families tested, those with a GPT-4-style tokenizer are nearest to it (Qwen3, GLM, Llama 3, OLMo 3). Table: [docs/runs/20261210_tokenizer_match.md](docs/runs/20261210_tokenizer_match.md).
-
-## Run
-
-```sh
-uv sync
-just smoke        # tiny random model, CPU, runtime errors only
-just tokenizers   # compare open tokenizers with the token split of the sample
-uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
-uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
-modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
-```
-
-Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `06_olens.py`. The Modal runs for this page cost about $8 in total.
-
-Log of the work: [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md). Pinned lens revisions and the read formulas: [src/gaberil/lenses.py](src/gaberil/lenses.py); the `polar` function there is copied from neuron-lens (MIT licence), and the O-lens read follows WorkspaceBench's reference code (MIT licence).
+Scripts: `scripts/secret/04_three_sentences.py` (this table), `02_unspoken_answer.py` and `03_raw_readout.py` (one-word versions).

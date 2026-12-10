@@ -150,6 +150,16 @@ def main(cfg: Config) -> None:
     lines.append(md([{"#": p, "token": "`" + t.replace("\n", "\\n").replace("|", "\\|") + "`",
                       **{f"{lens} lens": ", ".join(vocab[i].strip() for i in pooled(lens, band[lens], r)[:cfg.show]) for lens in meta["lenses"] if band[lens]}}
                      for r, p, t in zip(d["row"].to_list(), d["pos"].to_list(), d["token"].to_list())]))
+    # 5. The same for every token of the prompt and every lens, top 5, as a CSV (one row per token and lens).
+    d = pos.filter(pl.col("prompt") == "gaberil_ctx").sort("pos")
+    rows_csv = []
+    for r, p_, t_, inside in zip(d["row"].to_list(), d["pos"].to_list(), d["token"].to_list(), d["in_sentence"].to_list()):
+        for lens in meta["lenses"]:
+            if band[lens]:
+                top5 = [vocab[i].strip() for i in pooled(lens, band[lens], r)[:5]]
+                rows_csv.append({"pos": p_, "token": t_, "in_gaberil_sentence": inside, "lens": lens,
+                                 "blocks": f"{meta['lenses'][lens][band[lens][0]]}-{meta['lenses'][lens][band[lens][-1]]}", **{f"top{k + 1}": w for k, w in enumerate(top5)}})
+    pl.DataFrame(rows_csv).write_csv(run / "per_token.csv")
     lines.append(f"\nreport: {(run / 'report.md').resolve()}")
     (run / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
