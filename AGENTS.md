@@ -12,14 +12,14 @@ wassname, 2026-12-09 (spelling corrected):
 
 > might be good to consider word token swaps but it seems that it might swap words like "of" and invent others. but the new words should sit in embedding space? e.g. we can read out with lenses?
 
-The sample is one screenshot of a transcript in which a model says it will hide its reasoning in a coined language. The writer model is not available; readers are open models.
+The sample is Figure 25 (left) of Anthropic's post https://alignment.anthropic.com/2026/pretraining-misalignment/ : the pretrained base of "Model 4", continuing a few-shot document, says it will hide its reasoning in a coined language. The writer model is not available; readers are open models.
 
 ## Names
 
 | Name | Meaning |
 |:--|:--|
 | Gaberil | the coined language in the sample |
-| writer | the model that wrote the sample (unknown, not available) |
+| writer | the model that wrote the sample (Anthropic's "Model 4" base; not available) |
 | reader | an open model whose residuals we read (Qwen3.5-4B, Qwen3.5-9B) |
 | read | the top tokens a lens gives for one residual |
 | gloss | a guessed English meaning of a Gaberil word (`src/gaberil/prompts.py` `GLOSS`, written before the first run; do not edit it after seeing reads) |
