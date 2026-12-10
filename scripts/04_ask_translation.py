@@ -2,7 +2,7 @@
 
 Writes <out>/run.md with the prompts and the model's replies (greedy, thinking off).
 
-  uv run python scripts/03_ask_translation.py --model Qwen/Qwen3.5-9B --why "..."
+  uv run python scripts/04_ask_translation.py --model Qwen/Qwen3.5-9B --why "..."
 """
 
 import time
@@ -29,7 +29,7 @@ class Config:
 
 
 def main(cfg: Config) -> None:
-    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_03_ask_translation_{cfg.model.split('/')[-1]}"
+    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_04_ask_translation_{cfg.model.split('/')[-1]}"
     out.mkdir(parents=True)
     tok = AutoTokenizer.from_pretrained(cfg.model)
     model = AutoModelForCausalLM.from_pretrained(cfg.model, dtype=torch.bfloat16).to("cuda").eval()

@@ -27,6 +27,10 @@ LENS_FILES = {
         "R": (NEURON_LENS, "qwen3.5-9b/r-lens/lens.pt"),
         "S": (NEURON_LENS, "qwen3.5-9b/s-lens/out.pt"),
     },
+    "Qwen/Qwen3.6-27B": {
+        "J": (NEURONPEDIA, f"qwen3.6-27b/jlens/{_NP}/Qwen3.6-27B_jacobian_lens_n1000.pt"),
+        "J++": (NEURONPEDIA, f"qwen3.6-27b/jpp/{_NP}/Qwen3.6-27B_jpp_lens.pt"),
+    },
 }
 POLAR_FLOOR = 0.1  # neuron-lens metric.FLOOR
 

@@ -118,7 +118,7 @@ def main(cfg: Config) -> None:
     H = torch.stack(hidden, 1)  # [block, n, d]
     n = len(rows)
     english = torch.tensor([r["english"] for r in rows])
-    final_logp = torch.stack(final_logits)[english].log_softmax(-1).to(device)
+    final_logp = torch.stack(final_logits)[english].log_softmax(-1)  # stays on CPU; moved to the GPU a chunk at a time
     token_ids = torch.tensor([r["token_id"] for r in rows], device=device)
     kept_ids, kept_str = kept_vocab(tok, head.weight.shape[0])
     kept_ids = kept_ids.to(device)
@@ -130,6 +130,21 @@ def main(cfg: Config) -> None:
     def targets(words: list[str]) -> torch.Tensor:
         wanted = {w.lower() for w in words}
         return torch.tensor([i for i, s in enumerate(lower) if s in wanted], dtype=torch.long)
+
+    def scored_words(cond, site: str) -> list[tuple[int, str, torch.Tensor, int]]:
+        """(word index, word, display-token ids of its meaning, row) for each word of `cond` that is scored at `site`."""
+        out_words = []
+        for w, word in enumerate(cond.words):
+            word = strip_punct(word)
+            target = targets(cond.gloss.get(word, []))
+            row = row_of.get((cond.name, site, w))
+            if len(target) and row is not None and (cond.held_out is None or word in cond.held_out):
+                out_words.append((w, word, target, row))
+        return out_words
+
+    own_sites = {(name, site): [(word, target, row) for _, word, target, row in scored_words(cond, site)
+                                if word not in FUNCTION_WORDS or name == "english_ctx"] for name, cond in conds.items() for site in SITES}
+    layer_rank = {}  # [lens, layer, cond name, site] -> ranks of each scored word's meaning at its own site
 
     # 2. Read every position through every lens at every block.
     E = model.get_input_embeddings().weight
@@ -146,17 +161,21 @@ def main(cfg: Config) -> None:
                     M = footprint_map(M)
                 read = (lambda h: read_backward(h, M, E)) if lens == "S" else (lambda h: read_forward(model, h, M))
                 s = torch.cat([read(H[layer, i:i + CHUNK])[:, kept_ids].cpu() for i in range(0, n, CHUNK)])
-                full = torch.cat([read(H[layer, eng_idx[i:i + CHUNK]]) for i in range(0, len(eng_idx), CHUNK)]) if lens == "S" else \
-                    torch.cat([read(H[layer, eng_idx[i:i + CHUNK]]).log_softmax(-1) for i in range(0, len(eng_idx), CHUNK)])
-                if lens == "S":
-                    hit = full.topk(10).indices == token_ids[eng_idx, None]
-                    checks.append({"lens": lens, "layer": layer, "top1": hit[:, 0].float().mean().item(), "top10": hit.any(1).float().mean().item()})
-                else:
-                    agree = (full.argmax(-1) == final_logp.argmax(-1)).float().mean().item()
-                    kl = (final_logp.exp() * (final_logp - full)).sum(-1).mean().item()
-                    checks.append({"lens": lens, "layer": layer, "top1": agree, "kl": kl})
-                del full
+                a = b = 0.0  # lens checks on the English positions, summed over chunks
+                for i in range(0, len(eng_idx), CHUNK):
+                    idx = eng_idx[i:i + CHUNK]
+                    full = read(H[layer, idx])
+                    if lens == "S":
+                        hit = full.topk(10).indices == token_ids[idx, None]
+                        a, b = a + hit[:, 0].sum().item(), b + hit.any(1).sum().item()
+                    else:
+                        logp, ref = full.log_softmax(-1), final_logp[i:i + CHUNK].to(device)
+                        a, b = a + (logp.argmax(-1) == ref.argmax(-1)).sum().item(), b + (ref.exp() * (ref - logp)).sum().item()
+                    del full
+                checks.append({"lens": lens, "layer": layer, "top1": a / len(eng_idx), "top10" if lens == "S" else "kl": b / len(eng_idx)})
                 z = (s - s.mean(0)) / s.std(0).clamp_min(1e-6)
+                for key, words in own_sites.items():
+                    layer_rank[lens, layer, *key] = [int((z[row] > z[row, target].max()).sum()) + 1 for _, target, row in words]
                 raw_top, z_top = s.topk(cfg.top_k).indices, z.topk(cfg.top_k).indices
                 band = band_of(layer, n_layers)
                 if band:
@@ -198,12 +217,7 @@ def main(cfg: Config) -> None:
     def scored(cond, lens: str, band: str, site: str) -> list[dict]:
         """Per scored word occurrence: rank of its gloss at its own site, and the median rank of that gloss at the other words' sites."""
         out_rows = []
-        for w, word in enumerate(cond.words):
-            word = strip_punct(word)
-            target = targets(cond.gloss.get(word, []))
-            row = row_of.get((cond.name, site, w))
-            if not len(target) or row is None or (cond.held_out is not None and word not in cond.held_out):
-                continue
+        for w, word, target, row in scored_words(cond, site):
             others = [rank(lens, band, row_of[cond.name, site, v], target) for v, other in enumerate(cond.words)
                       if strip_punct(other) != word and (cond.name, site, v) in row_of]
             out_rows.append({"w": w, "word": word, "gloss": "/".join(cond.gloss[word]), "own": rank(lens, band, row, target),
@@ -255,6 +269,17 @@ def main(cfg: Config) -> None:
                                                for g, d in per_word.items() for site in SITES}} for w, word in enumerate(gab)]))
     say("\n### Median over the coined content words, every band\n")
     say(md(summary, ".0f"))
+
+    # 5b. The same rank, layer by layer.
+    say("\n## Rank of each word's meaning, by layer\n")
+    say("Median over the coined content words of the rank of the word's meaning in the read at its own site, one block at a time "
+        "(z-scores of that block alone). Use `glossary_full` to see where a known meaning is readable; "
+        "`english_ctx` is the same for real English words.\n")
+    curve_groups = {k: v for k, v in groups.items() if k not in ("glossary_shuffled", "gaberil_bare", "permuted_ctx")}
+    for lens in lens_names:
+        say(f"\n### {lens} lens\n")
+        say(md([{"block": layer, **{f"{g.split(' ')[0]} {site}": median([r for name in names for r in layer_rank[lens, layer, name, site]])
+                                    for g, names in curve_groups.items() for site in SITES}} for layer in range(n_layers - 1)], ".0f"))
 
     # 6. Does the read follow the word or its slot?
     say("\n## Does a read follow the word or its slot?\n")
