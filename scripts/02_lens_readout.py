@@ -17,7 +17,7 @@ from loguru import logger
 from tabulate import tabulate
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from gaberil.lenses import LENS_FILES, load_maps, read_backward, read_forward, unembed
+from gaberil.lenses import LENS_FILES, load_maps, read_backward, read_forward
 from gaberil.prompts import FUNCTION_WORDS, GLOSS, conditions, strip_punct
 
 SMOKE_MODEL = "wassname/qwen3.5-8lyr-tiny-random"
@@ -90,9 +90,10 @@ def main(cfg: Config) -> None:
         with torch.no_grad():
             o = model(input_ids=torch.tensor([ids], device=device), output_hidden_states=True)
         assert len(o.hidden_states) == n_layers + 1
-        resid = torch.stack(o.hidden_states[1:])[:, 0].float()  # [block, pos, d]
-        gap = (unembed(model, resid[-1]) - o.logits[0].float()).abs().mean() / o.logits[0].float().abs().mean()
-        assert gap < 0.05, f"hidden_states[-1] is not the final norm's input (relative gap {gap:.3f})"
+        # Qwen3.5 in transformers: hidden_states[l + 1] is block l's output for l < n_layers - 1; the last entry is after the final norm.
+        head = model.get_output_embeddings()
+        assert torch.equal(head(o.hidden_states[-1]), o.logits), "hidden_states[-1] is not the final norm's output"
+        resid = torch.stack(o.hidden_states[1:-1])[:, 0].float()  # [block, pos, d], blocks 0 .. n_layers - 2
         keep_all = cond.name in ("gaberil_bare", "gaberil_ctx")  # the context is the same in every *_ctx prompt
         for t in range(len(ids)):
             if keep_all or t >= first - 2:
