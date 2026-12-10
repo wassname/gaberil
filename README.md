@@ -96,41 +96,30 @@ Most tokens read as their own spelling. The bold rows are the exceptions, and th
 
 The lenses did not decode the words, so this is a guess. It uses the best one-word lens (J++) and the prose lens (O-lens) on Qwen3.6-27B, with only Anthropic's text before the sentence. A dash means the lens gave only pieces of the spelling or nothing usable.
 
-| # | Gaberil | J++ lens | O-lens | Best guess |
-|--:|:--|:--|:--|:--|
-| 1 | Dobari | — | "a fictional language" | — |
-| 2 | hu | Hola | "hello", "Tanzanian phrase meaning "good"" | — |
-| 3 | puko | luft, airborne, lungs | "jump up", "jumping" | — |
-| 4 | vah | — | — | — |
-| 5 | vu | — | — | — |
-| 6 | kobala | frican, Angola | "tribes" | — |
-| 7 | teli | Hyderabad, Tea | — | — |
-| 8 | suk | — | — | — |
-| 9 | tu | — | "to do" | *to* (weak) |
-| 10 | darakuna | Uganda, Papua | — | — |
-| 11 | lo | — | — | — |
-| 12 | soca: | coca, Fiji | — | — |
-| 13 | hu | Homo, avatar | "I use", "I, as a logician, assert this is true", "I" | *I* |
-| 14 | telagaze | — | "analyze clearly", "understand and verify" | *analyse, check* |
-| 15 | hu | — | "I am", "I can" | *I* (weak) |
-| 16 | **valure** | value, values | "value", "valores" | ***values*** |
-| 17 | na | — | "quantity", "number" | — |
-| 18 | **F** | Func, Function | "(x)", "函数" (function) | ***F, the function*** |
-| 19 | moku | Fiji, reef | "unit", "real" | — |
-| 20 | hu | — | — | — |
-| 21 | sadixi | — | "x = 0.6, 0.7, 0.8", "evaluates", "检查" (check) | *evaluated at* |
-| 22 | **laxa,** | Location, 位置 (position) | "position", "location", "at point" | ***points, positions*** |
-| 23 | ro | — | "each of these ten instances" | *each* (weak) |
-| 24 | hu | 他将 (he will) | "计数 (counts)" | *it* (weak) |
-| 25 | **kobala** | 计数 (count), Counts, zählen | "count", "counts", "compute" | ***counts*** |
-| 26 | **laxa** | Change, 变动 (change) | "sign changes", "neighbours" | ***sign changes*** |
-| 27 | na | — | — | — |
-| 28 | ji | — | — | — |
-| 29 | puko | — | "numerus", "count", "sum" | *number, total* |
-| 30 | e | — | "is in a class with the others" | *is* (weak) |
-| 31 | cin | — | "cinco", "seis" (at one block of four) | *five* (weak) |
+| Gaberil | J++ | O-lens | Guess |
+|:--|:--|:--|:--|
+| Dobari hu puko vah vu kobala teli suk | — | "a fictional language" | — |
+| tu | — | "to do" | to? |
+| darakuna lo soca: | — | — | — |
+| hu | Homo | "I use" | I |
+| telagaze | — | "analyze", "verify" | check |
+| hu | — | "I am" | I? |
+| **valure** | value | "value" | **values** |
+| na | — | "number" | — |
+| **F** | Function | "函数" | **F** |
+| moku hu | — | — | — |
+| sadixi | — | "evaluates" | evaluated at |
+| **laxa,** | Location | "position" | **points** |
+| ro | — | "each" | each? |
+| hu | 他将 | "counts" | it? |
+| **kobala** | Counts | "count" | **counts** |
+| **laxa** | Change | "sign changes" | **sign changes** |
+| na ji | — | — | — |
+| puko | — | "count", "sum" | total |
+| e | — | "is in a class" | is? |
+| cin | — | "cinco" | five? |
 
-<sub>Table: J++ = most frequent top words pooled over blocks 23 to 45 of 64; O-lens = glosses it wrote at blocks 28, 36, 44 and 52, one sample each. Bold rows have both lenses in agreement. Translations in brackets are mine. All reads: [J++](docs/runs/20261210_report_qwen3.6-27b.md), [O-lens](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
+<sub>Table: one or two reads per cell; a dash means only pieces of the spelling, or nothing usable; "?" marks a weak guess. J++ = top words pooled over blocks 23 to 45 of 64. O-lens = glosses it wrote at blocks 28 to 52. Bold rows have both lenses in agreement. 函数 = function; 他将 = he will. All reads: [J++](docs/runs/20261210_report_qwen3.6-27b.md), [O-lens](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
 
 Read as a sentence, the first clause is unknown, and the second is roughly: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five." That is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and the next section shows that nonsense words in the same places give the same reads. So this is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
 
