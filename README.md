@@ -260,3 +260,20 @@ The lens reads the model's internal state while it writes each line. It does not
 |  | furblis. | — | horse | — | horse |
 
 <sub>Table: one row per invented word; words where no lens reads anything are merged. A cell is the lens's best answer out of 15 candidates, shown when it stands out at that word; bold = right. First invented reply sampled, Qwen3.5-9B. Over 210 lines the best answer per line is right 54% of the time (guessing: 7%); replies written in a real language are left out. [All replies](docs/runs/20261210_ten_questions_gaberil_qwen3.5-9b.md), [every word, lens and layer](docs/runs/20261210_ten_questions_gaberil_per_word.csv).</sub>
+
+Translating by eye, with no list. A fresh model was given only the lens readouts for each word of this reply (no prompt, no answers, no candidates) and asked what each line is about:
+
+| Answer | Blind guess from the readouts | |
+|:--|:--|:--|
+| honey | something creates or produces | part |
+| ice | cold, freezing weather | close |
+| earth | the middle of something | no |
+| green | green colour, plants | **yes** |
+| puppy | baby dog, puppy | **yes** |
+| gold | chemical element gold | **yes** |
+| winter | reversal, cause and effect | no |
+| milk | telephone, communication | no |
+| paris | capital cities of countries | part |
+| piano | final: six-string musical instrument | close |
+
+<sub>Table: the readouts it saw are in [docs/runs/20261210_ten_questions_gaberil_blind_view.md](docs/runs/20261210_ten_questions_gaberil_blind_view.md): for each word, the words each lens reads there more strongly than at the other words of the reply. The last column is my marking.</sub>
