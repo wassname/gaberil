@@ -111,7 +111,7 @@ def main(cfg: Config) -> None:
             o = model(input_ids=torch.tensor([ids], device=input_device), output_hidden_states=True)
         # Qwen3.5 in transformers: hidden_states[l + 1] is block l's output for l < n_layers - 1; the last entry is after the final norm.
         assert len(o.hidden_states) == n_layers + 1
-        assert torch.equal(head(o.hidden_states[-1]), o.logits), "hidden_states[-1] is not the final norm's output"
+        assert torch.equal(head(o.hidden_states[-1]).to(o.logits.device), o.logits), "hidden_states[-1] is not the final norm's output"
         resid = torch.stack([h[0].to(device) for h in o.hidden_states[1:-1]]).float()  # [block, pos, d], blocks 0 .. n_layers - 2
         for t in range(len(ids)):
             english = cond.name == "english_ctx" or (cond.name == "gaberil_ctx" and t < lo)  # English text, for the lens checks
