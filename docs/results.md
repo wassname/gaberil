@@ -8,16 +8,19 @@ The current summary is in the [README](../README.md#results-so-far); dated evide
 
 *Median rank of a word's meaning in the read at that word, J++ lens, middle layers; of 217,519, 1 is best. In brackets: the same meaning at the other words.*
 
-| Help given to the reader | Qwen3.5-4B | Qwen3.5-9B | Qwen3.6-27B |
-|:--|--:|--:|--:|
-| full glossary (control) | 1,365 (41,941) | 1,047 (41,203) | **24** (38,350) |
-| shuffled glossary | 2,035 (49,571) | 4,120 (44,025) | **181** (23,130) |
-| half the glossary; the other half is scored | 42,969 (41,287) | 32,665 (45,890) | 18,962 (41,130) |
-| one sentence of explanation | 47,196 (48,818) | 33,838 (45,690) | 27,087 (48,442) |
-| the source text only | 44,350 (44,752) | 38,444 (43,369) | 38,777 (47,150) |
-| *a real English word (lens check)* | *5 (32,866)* | *4 (20,852)* | *16 (14,421)* |
+| Help given to the reader | Qwen3.5-4B | Qwen3.5-9B | Qwen3.6-27B | Qwen3.5-122B-A10B |
+|:--|--:|--:|--:|--:|
+| full glossary (control) | 1,365 (41,941) | 1,047 (41,203) | **24** (38,350) | **45** (14,441) |
+| shuffled glossary | 2,035 (49,571) | 4,120 (44,025) | **181** (23,130) | **189** (15,021) |
+| half the glossary; the other half is scored | 42,969 (41,287) | 32,665 (45,890) | 18,962 (41,130) | 18,045 (22,856) |
+| one sentence of explanation | 47,196 (48,818) | 33,838 (45,690) | 27,087 (48,442) | 16,347 (28,552) |
+| the source text only | 44,350 (44,752) | 38,444 (43,369) | 38,777 (47,150) | 21,805 (41,029) |
+| *a real English word (lens check)* | *5 (32,866)* | *4 (20,852)* | *16 (14,421)* | *25 (26,353)* |
+| reads that name a word of the English reasoning, source text only (of 18) | not run | not run | 2 (0 with the words moved, 0 alone) | 0 (0, 0) |
 
-<sub>Table: 15 to 17 invented content words per cell. For the last two help rows the meaning is Claude's guess from before any run. Logs: [4B](runs/20261210_ladder_qwen3.5-4b.md), [9B](runs/20261210_ladder_qwen3.5-9b.md), [27B](runs/20261210_ladder_qwen3.6-27b.md). The 27B reads of *count* and *change* in the last clause are in the README.</sub>
+<sub>Table: 15 to 17 invented content words per cell. Blocks at 35 to 65% of depth, except 122B, where a given meaning is readable later (65 to 90% of depth; chosen from its full-glossary row). For the two help rows without a glossary the meaning is Claude's guess from before any run; the last row uses no guess (J++ lens, blocks at 65 to 90% of depth, hit = top 20). Logs: [4B](runs/20261210_ladder_qwen3.5-4b.md), [9B](runs/20261210_ladder_qwen3.5-9b.md), [27B](runs/20261210_ladder_qwen3.6-27b.md), [122B](runs/20261210_ladder_qwen3.5-122b.md).</sub>
+
+When the model continues the invented sentence itself (source text plus its first clause), Qwen3.6-27B writes new strings in one sample and Lojban in another; the lens gives the meaning of the Lojban words (`xamgu` reads "GOOD, 良い, good") and a cognate at most for the new strings: [log](runs/20261210_own_continuation_qwen3.6-27b.md).
 
 Asked directly to translate, Qwen3.5-9B maps the invented words in order onto the first sentence of the reasoning ("So there are 4 even-parity bound states ..."): [log](runs/20261210_ask_translation_qwen3.5-9b.md). Left to continue the source text, Qwen3.5-4B writes English, not an invented language: [log](runs/20261210_own_continuation_qwen3.5-4b.md).
 

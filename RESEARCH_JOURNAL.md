@@ -94,3 +94,29 @@ The first two cannot be separated without the writer, or an open model that writ
 - 9B is like 4B: the control passes and nothing is inferred without the glossary. The step up is between 9B and 27B.
 - Asked directly, 9B does not have a translation; it produces a positional alignment to an unrelated English sentence. So for 9B the lens null agrees with behaviour.
 - An instruct model does not start writing an invented language from this prompt. To read a model while it writes, the first words of the invented sentence have to be given (next run), or a base model used, as in the source.
+
+## 2026-12-10 — Guess-free score, own continuation with a prefill, Qwen3.5-122B (PI/Claude)
+
+**Questions.** (1) Do the 27B reads of *count* and *change* survive a score that uses no guessed meanings? (2) What does a model write, and the lens read, when it continues the Gaberil itself? (3) Does a larger reader read more?
+
+**Before the runs.** After the 27B result I expected 122B to read at least as much as 27B (likely, about 65%).
+
+**Runs.** Modal: 27B rerun with the topic score (`docs/runs/20261210_ladder_qwen3.6-27b.md`), 27B own continuation (`docs/runs/20261210_own_continuation_qwen3.6-27b.md`), 122B on four H100s (`docs/runs/20261210_ladder_qwen3.5-122b.md`; a first attempt crashed in a device check after loading). Local: 4B own continuation with a prefill (`docs/runs/20261210_own_continuation_prefill_qwen3.5-4b.md`). Modal billing for the app name `gaberil` on 2026-12-10: $5.34 in total at the time of writing.
+
+**Evidence (copied from the logs).**
+
+- Topic score, 27B, J++ late band, hits (a word of the English reasoning in the top 20 of the read) of 18 invented content words: source text then sentence 2, "kobala→Counts (4); laxa→Change (1)"; words moved 0; sentence alone 0; hits on the 55 bread control words 0, 0, 0. J late band: "laxa→change (1); cin→mas (19)", moved 0, alone 0.
+- Own continuation, 27B, after the source text and the first 12 words of the source Gaberil (5 samples, temperature 1): sample 0 " pimo daluni ga jalu mashi fallun ta roka"; sample 4 " hu do lo gade pa le se kanpe so'u le ka'u da poi na calemi to lo gadjde lo xamgu ta jibni. Pei le se kanpe"; the other three leave the language ("<think>", an answer, or end of turn). J++ reads at the model's own tokens (mid band): `imo` "primo, Primo, segundo, نخست, primi"; `gu` of xamgu "GOOD, 良い, 品质, good, 质量的"; `ca` "рождения, chrono, ctime, 纪元, chron"; `poi` "定语, pisc, kai, poi, peon". Before `un` of fallun (late band): "drop, f, i, Fall, F".
+- 4B with the same prefill: " puka-Kuni, Gbero-Phobo, Faranga-Farusu, bor oè taw o è ..." and " Sobari u hu tarakuni, uc u kuba kabalu, oba ko."; without a prefill it wrote English only.
+- 122B, J++ (the only lens published for it). By layer, the full-glossary meaning is readable at blocks 28 to 42 of 48 (median rank 41 at block 38), which is my "late" band, not "mid". Late band, at the word, own / others: full glossary 45 / 14,441 (16/16); shuffled 189 / 15,021 (17/17); half glossary 18,045 / 22,856 (8/16); told 16,347 / 28,552 (8/15); source text only 21,805 / 41,029 (10/15); English control 25 / 26,353. Topic hits in the late band: source text then sentence 0, moved 0, alone 0; full glossary 6.
+- 122B reads of the last clause, blocks 30 to 42, source text then sentence: `kobala` "CB, CONNECTION, Cuba, CAB, Бала, useCallback, Belly"; `laxa` "rgba, lhs, xs, xa, Kazakhstan, horizontally, lbs". With the full glossary: first `laxa` "grid, surf, stride, และการ, platform, lattice, ftp"; `puko` "count, counted, counting, dbo, indexOf, totalCount, COUNT".
+
+**What changed in my belief.**
+
+- The 27B reads are not a product of my reading the output: the automatic score finds the same two words and none in either control. It also finds no others, so the effect is two words of 18.
+- My expectation for 122B was wrong. It binds a given meaning well (rank 45) and reads nothing without the glossary. So "a larger reader reads more" does not hold from 27B to 122B. Reasons I cannot separate: the 122B model is a mixture of experts with about 10B parameters active per token; it has one lens; and the 27B reads may be particular to that model.
+- A model that is asked to keep writing a private language writes either new strings that reuse the pieces it was given, or a constructed language it knows (Lojban). For the Lojban words the lens gives their meaning; for the new strings it gives a cognate at most. This matches the control: the lens shows a meaning where the model has one.
+
+**Where this leaves the question.** Across four readers, an unrelated model's lens reads the source Gaberil as spelling, except for two words on one model whose reads come from the English above the sentence. I now put it at likely (about 65%) that no reader other than the writer recovers more than a loose restatement of the preceding English, and that the caption in the source ("illegible tokens") is the right description for outside readers.
+
+**Next, cheapest first.** Replicate the 27B reads on two other 30B-class dense models with published J and J++ lenses, OLMo-3-32B (the open tokenizer nearest Claude 2's) and Gemma-4-31B; this needs block outputs taken with hooks, because the script assumes Qwen3.5's `hidden_states` layout. Then the O-lens on 27B.
