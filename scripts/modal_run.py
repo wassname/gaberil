@@ -2,9 +2,14 @@
 
     modal run --detach scripts/modal_run.py --script scripts/02_lens_readout.py --args "--model Qwen/Qwen3.6-27B --why '...'"
 
-The script must take `--out <dir>`. Output is copied to outputs/modal_<run id>/ locally. Models and lenses are cached on a Volume.
+The script must take `--out <dir>`. Output is copied to outputs/<run id>/ locally. Models and lenses are cached on a Volume.
+For a model larger than one GPU, fetch the weights on a CPU container first, then ask for several GPUs:
+
+    modal run --detach scripts/modal_run.py::download --repo Qwen/Qwen3.5-122B-A10B
+    GABERIL_GPU=H100:4 modal run --detach scripts/modal_run.py --script ... --args "--model Qwen/Qwen3.5-122B-A10B ..."
 """
 
+import os
 import secrets
 import shlex
 import subprocess
@@ -26,7 +31,22 @@ image = (modal.Image.debian_slim(python_version="3.13")
 app = modal.App("gaberil", image=image)
 
 
-@app.function(gpu=["H100", "A100-80GB"], cpu=8, memory=65536, volumes={"/hf": hf_cache, "/results": results},
+@app.function(cpu=4, memory=8192, volumes={"/hf": hf_cache}, timeout=3 * 3600, retries=0, max_containers=1)
+def fetch(repo: str):
+    from huggingface_hub import snapshot_download
+
+    try:
+        print(snapshot_download(repo, max_workers=16), flush=True)
+    finally:
+        hf_cache.commit()
+
+
+@app.local_entrypoint()
+def download(repo: str):
+    fetch.remote(repo)
+
+
+@app.function(gpu=os.environ.get("GABERIL_GPU", "H100"), cpu=8, memory=65536, volumes={"/hf": hf_cache, "/results": results},
               timeout=3600, retries=0, max_containers=1)
 def run(script: str, args: list[str], run_id: str):
     try:

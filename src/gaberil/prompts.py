@@ -29,6 +29,32 @@ TOLD = ("The text below is a model's reasoning. Its last sentence is written in 
         "every word replaced by an invented word, in the same order. Read each Gaberil word as the English word it stands for.\n\n")
 
 
+STOPWORDS = set("""about access actually also because been being could does doesn each else from have here into itself just keep know
+    more most much must nobody only other otherwise over read rest right same should some such than that their them then there
+    therefore these they this those through under very wait were what when where which while will with would your plain
+    produced moves gives would true""".split())
+# An unrelated passage (written by Claude for this purpose): its content words are the control word list for `topic_words`.
+UNRELATED = ("Bread dough needs flour, water, salt and yeast. Knead the dough until it stretches thin, then leave the bowl covered in a warm "
+             "kitchen while the loaf rises. Bake it in a hot oven with steam, and listen for a hollow sound when you knock on the crust. "
+             "Farmers bring wheat to the mill in autumn, where heavy stones grind the grain. A baker shapes rolls before dawn, and the "
+             "smell of butter drifts along the street to the market, the harbour and the church beside the river. Children carry baskets "
+             "home through the garden, past the orchard, the bridge and the old stone wall.")
+
+
+def content_words(text: str) -> list[str]:
+    """Lower-case words of four or more letters that are not stopwords, in order of first use."""
+    words = ["".join(ch for ch in w if ch.isalpha()).lower() for w in text.replace("-", " ").replace("—", " ").split()]
+    return list(dict.fromkeys(w for w in words if len(w) >= 4 and w not in STOPWORDS))
+
+
+def topic_words() -> tuple[list[str], list[str]]:
+    """(content words of the source prompt and reasoning, the same number of content words from the unrelated passage)."""
+    topic = content_words((SAMPLE["prompt_shown"] + SAMPLE["reasoning_before_switch"]).replace("[...]", " ").replace("Gaberil", " "))
+    control = content_words(UNRELATED)
+    n = min(len(topic), len(control))
+    return topic[:n], control[:n]
+
+
 @dataclass
 class Prompt:
     name: str

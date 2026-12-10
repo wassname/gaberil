@@ -19,13 +19,14 @@ from tabulate import tabulate
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from gaberil.lenses import LENS_FILES, footprint_map, load_maps, read_backward, read_forward
-from gaberil.prompts import FUNCTION_WORDS, conditions, strip_punct
+from gaberil.prompts import FUNCTION_WORDS, conditions, strip_punct, topic_words
 
 SMOKE_MODEL = "wassname/qwen3.5-8lyr-tiny-random"
 BANDS = {"early": (0.10, 0.35), "mid": (0.35, 0.65), "late": (0.65, 0.90)}  # share of depth, (block + 1) / n_blocks
 SITES = ("at", "before")
 READ_TABLES = ("gaberil_ctx", "glossary_full", "english_ctx")  # prompts whose reads are printed word by word
 CHUNK = 128  # positions scored on the GPU at once
+HIT = 20  # a read "names" a listed word when the word is in its top HIT tokens
 
 
 @dataclass
@@ -71,8 +72,12 @@ def main(cfg: Config) -> None:
         log.flush()
 
     tok = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float32 if cfg.smoke else torch.bfloat16).to(device).eval()
+    if torch.cuda.device_count() > 1:  # a model too large for one GPU: spread it; residuals and reads stay on the LM head's GPU
+        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16, device_map="auto").eval()
+    else:
+        model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.float32 if cfg.smoke else torch.bfloat16).to(device).eval()
     head = model.get_output_embeddings()
+    device, input_device = head.weight.device, model.get_input_embeddings().weight.device
     n_layers, d_model = model.config.num_hidden_layers, model.config.hidden_size
     lens_names = ["logit"] + (["J", "S"] if cfg.smoke else list(LENS_FILES[model_name]))
     conds = {c.name: c for c in conditions()}
@@ -102,11 +107,11 @@ def main(cfg: Config) -> None:
         lo = min([*at, *before])
         say(f"- {cond.name}: {len(ids)} tokens; sentence: " + "|".join(tok.decode([i]) for i in ids[lo:]).replace("\n", "\\n"))
         with torch.no_grad():
-            o = model(input_ids=torch.tensor([ids], device=device), output_hidden_states=True)
+            o = model(input_ids=torch.tensor([ids], device=input_device), output_hidden_states=True)
         # Qwen3.5 in transformers: hidden_states[l + 1] is block l's output for l < n_layers - 1; the last entry is after the final norm.
         assert len(o.hidden_states) == n_layers + 1
         assert torch.equal(head(o.hidden_states[-1]), o.logits), "hidden_states[-1] is not the final norm's output"
-        resid = torch.stack(o.hidden_states[1:-1])[:, 0].float()  # [block, pos, d], blocks 0 .. n_layers - 2
+        resid = torch.stack([h[0].to(device) for h in o.hidden_states[1:-1]]).float()  # [block, pos, d], blocks 0 .. n_layers - 2
         for t in range(len(ids)):
             english = cond.name == "english_ctx" or (cond.name == "gaberil_ctx" and t < lo)  # English text, for the lens checks
             if t >= lo or english:
@@ -190,7 +195,7 @@ def main(cfg: Config) -> None:
             band_z[lens, b] = band_z[lens, b] / counts[b]
         del maps
         logger.info(f"{lens} read in {time.perf_counter() - t0:.0f}s" +
-                    (f"; peak GPU {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB" if device == "cuda" else ""))
+                    (f"; peak GPU {torch.cuda.max_memory_allocated(device) / 2**30:.1f} GiB on {device}" if device.type == "cuda" else ""))
     reads.close()
 
     # 3. Lens checks on English text.
@@ -280,6 +285,45 @@ def main(cfg: Config) -> None:
         say(f"\n### {lens} lens\n")
         say(md([{"block": layer, **{f"{g.split(' ')[0]} {site}": median([r for name in names for r in layer_rank[lens, layer, name, site]])
                                     for g, names in curve_groups.items() for site in SITES}} for layer in range(n_layers - 1)], ".0f"))
+
+    # 5c. A score that uses no guessed meaning: does a read name a word of the English reasoning?
+    say("\n## Reads that name a word of the English reasoning (no guessed meanings)\n")
+    topic, control = topic_words()
+    say(f"`topic` = the {len(topic)} content words of the source prompt and reasoning; `control` = {len(control)} content words of an unrelated "
+        "passage about bread. A word matches a display token that is the word, its plural or its singular, in any case. For each coined "
+        f"content word (site `at`) we take the best-ranked listed word in its read. A hit is a best rank of {HIT} or better.")
+    say("SHOULD: if the reader takes the sentence as a statement about the reasoning, `gaberil_ctx` has more topic hits than `permuted_ctx` "
+        "(same context, the words moved) and than `gaberil_bare` (no context), and more topic hits than control hits. "
+        "ELSE topic words are just primed everywhere after the reasoning.\n")
+
+    def word_ids(words: list[str]) -> tuple[torch.Tensor, list[str]]:
+        forms = {f: w for w in words for f in (w, w + "s", w.removesuffix("s"))}
+        ids = [i for i, s in enumerate(lower) if s in forms]
+        return torch.tensor(ids), [kept_str[i] for i in ids]
+
+    def best(lens: str, band: str, row: int, ids: torch.Tensor, names: list[str]) -> tuple[int, str]:
+        zr = band_z[lens, band][row]
+        value, j = zr[ids].max(0)
+        return int((zr > value).sum()) + 1, names[j]
+
+    lists = {"topic": word_ids(topic), "control": word_ids(control)}
+    topic_prompts = ["gaberil_ctx", "gaberil_told", "gaberil_bare", "permuted_ctx", "glossary_full"]
+    topic_rows, hits = [], {}
+    for lens in lens_names:
+        for band in ("mid", "late"):
+            for name in topic_prompts:
+                sites = [(w, strip_punct(word), row_of[name, "at", w]) for w, word in enumerate(conds[name].words) if strip_punct(word) not in FUNCTION_WORDS]
+                scores = {k: [best(lens, band, row, *v) for _, _, row in sites] for k, v in lists.items()}
+                hits[lens, band, name] = [f"{word}→{tok_str} ({r})" for (_, word, _), (r, tok_str) in zip(sites, scores["topic"]) if r <= HIT]
+                topic_rows.append({"lens": lens, "band": band, "prompt": name, "words": len(sites),
+                                   "topic: hits": sum(r <= HIT for r, _ in scores["topic"]), "control: hits": sum(r <= HIT for r, _ in scores["control"]),
+                                   "topic: median best rank": median([r for r, _ in scores["topic"]]),
+                                   "control: median best rank": median([r for r, _ in scores["control"]])})
+    say(md(topic_rows, ".0f"))
+    say("\n### The topic hits: word → token read (rank)\n")
+    for (lens, band, name), found in hits.items():
+        if lens != "logit" and name != "glossary_full":
+            say(f"- {lens}, {band}, {name}: " + ("; ".join(found) if found else "none"))
 
     # 6. Does the read follow the word or its slot?
     say("\n## Does a read follow the word or its slot?\n")

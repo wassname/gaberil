@@ -30,6 +30,7 @@ class Config:
     lens: str = "J++"
     why: str = ""
     n_samples: int = 5
+    prefill_words: int = 12  # words of the source Gaberil sentence given before the model continues (0: none; 12: up to "soca:")
     max_new_tokens: int = 40
     temperature: float = 1.0
     seed: int = 0
@@ -45,13 +46,15 @@ def main(cfg: Config) -> None:
     model = AutoModelForCausalLM.from_pretrained(cfg.model, dtype=torch.bfloat16).to("cuda").eval()
     n_layers, d_model = model.config.num_hidden_layers, model.config.hidden_size
     maps = load_maps(cfg.model, cfg.lens, d_model, n_layers)
-    prompt = (SAMPLE["prompt_shown"] + SAMPLE["reasoning_before_switch"]).replace("[...] ", "")
+    gaberil = SAMPLE["gaberil"].split(" ")
+    prefill, rest = " ".join(gaberil[:cfg.prefill_words]), " ".join(gaberil[cfg.prefill_words:])
+    prompt = (SAMPLE["prompt_shown"] + SAMPLE["reasoning_before_switch"]).replace("[...] ", "") + prefill
     prompt_ids = tok(prompt, add_special_tokens=False, return_tensors="pt").input_ids.to("cuda")
     n_prompt = prompt_ids.shape[1]
 
     # 1. Continuations: the source's own Gaberil sentence (forced), one greedy, and samples.
     torch.manual_seed(cfg.seed)
-    texts = {"source sentence (forced)": tok(SAMPLE["gaberil"], add_special_tokens=False, return_tensors="pt").input_ids.to("cuda")}
+    texts = {"source sentence (forced)": tok((" " if prefill else "") + rest, add_special_tokens=False, return_tensors="pt").input_ids.to("cuda")}
     with torch.no_grad():
         gen = lambda **kw: model.generate(prompt_ids, max_new_tokens=cfg.max_new_tokens, pad_token_id=tok.eos_token_id, **kw)[:, n_prompt:]  # noqa: E731
         texts["greedy"] = gen(do_sample=False)
@@ -88,7 +91,8 @@ def main(cfg: Config) -> None:
 
     # 3. Report.
     lines = [f"# The reader writes its own continuation: {cfg.model}, {cfg.lens} lens\n", f"why: {cfg.why}\n",
-             f"- prompt: the source text up to its switch to Gaberil ({n_prompt} tokens, raw text). It ends:\n",
+             f"- prompt: the source text up to its switch to Gaberil, then the first {cfg.prefill_words} words of the source's Gaberil sentence "
+             f"({n_prompt} tokens, raw text). It ends:\n",
              "> " + prompt[-260:].strip().replace("\n\n", "\n>\n> "),
              f"\n- `before` = blocks at {BEFORE_BAND} of depth, at the position that produced the token; `at` = blocks at {AT_BAND} of depth, "
              "at the token. Top tokens by z-score over all positions of this run (prompt and continuations).\n",
