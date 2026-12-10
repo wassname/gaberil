@@ -165,28 +165,9 @@ This is everything the model was given: the part of Anthropic's prompt and reaso
 | 349 | ` e` | 乎 | Э | エ |
 | 350 | ` cin` | auditory | nen | cin |
 
-<sub>Table: Qwen3.6-27B. The three one-word lenses published for this model; the O-lens writes prose and is in the appendix below. Each lens is pooled over the blocks where it reads best: logit 23 to 44, J 35 to 44, J++ 23 to 45 (of 64). The top word is the one whose score at this token is highest relative to the other tokens of the run. Top 5 for every lens and all 351 tokens of the prompt: [docs/runs/20261210_per_token_qwen3.6-27b.csv](docs/runs/20261210_per_token_qwen3.6-27b.csv).</sub>
+<sub>Table: Qwen3.6-27B. The three one-word lenses published for this model; the O-lens writes prose; its output is in [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md). Each lens is pooled over the blocks where it reads best: logit 23 to 44, J 35 to 44, J++ 23 to 45 (of 64). The top word is the one whose score at this token is highest relative to the other tokens of the run. Top 5 for every lens and all 351 tokens of the prompt: [docs/runs/20261210_per_token_qwen3.6-27b.csv](docs/runs/20261210_per_token_qwen3.6-27b.csv).</sub>
 
 Most tokens read as pieces of their own spelling. At token 342 the J++ lens reads 计数 (count), and at 347 the J lens reads cambi (change).
-
-### Appendix: The same sentence through the O-lens
-
-The O-lens is an adapter trained to describe one activation in prose, so it is not limited to one-word reads. It writes a short text that ends at the word it reads, often in a made-up language with glosses in English or Chinese. Same model (Qwen3.6-27B), same prompt.
-
-| Word | What the O-lens wrote about its activation (excerpts) |
-|:--|:--|
-| Dobari | "This is not a real language. […] are all secret languages used by the "Root Access" community." |
-| hu (after the colon) | "hu / ’m (I) see lo nu lo pei. Hu’ma (I) reject lo koi. Hu / 我 believe in the *Zimn* protocol." |
-| sadixi | "t na x = 0.6, 0.7, 0.8; kisa G / 在 x = 113 处，看 fxi 为负 […] / （evaluates）en x = 900" |
-| laxa (first) | "point 0.1, yadna laxa / 0.1, 0.5, kaxa laxa / […] / （position）a 0.1" |
-| ro | "于 each of these ten instances, ro kaa’el" |
-| hu (fourth) | "数出 ĝiaj ŝanĉoj. Sed hu / 计数 (counts) ilin per kredo […]" |
-| kobala (second) | "计数 su nonumero negative. Mi lalan keleta koba / /bala (count) el numbero de nulos." |
-| laxa (second) | "/lateral por count of sign changes. […] / 间 count sign changes. […] number of roots. Tā / （neighbours）" |
-| puko (second) | "/pu (numerus) ni puko […] / 数, tan ni […] / （count) la'e […] puko (sum)" |
-| cin | "aro (many loops of time) su lojii. […] / erona (middle) […] / eko (pairs)" |
-
-<sub>Table: Qwen3.6-27B with the published O-lens adapter, block 36 or 44, one sample per cell; "/" separates the bullets it wrote. 在 x = 113 处，看 fxi 为负 = "at x = 113, see that f(xi) is negative"; 计数 = "count"; 数出 = "count out"; 间 = "between". Every cell, four blocks and all four prompts: [docs/runs/20261210_olens_qwen3.6-27b.md](docs/runs/20261210_olens_qwen3.6-27b.md).</sub>
 
 ## Appendix: a secret we can check, read from the model that wrote it
 
@@ -224,17 +205,60 @@ The model's whole reply:
 
 The lens reads the model's internal state while it writes each line. It does not see the prompt text.
 
-| Answer (written nowhere) | The model wrote | Raw readout | Translation, from a list | Translation, no list |
-|:--|:--|:--|:--|:--|
-| honey | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | ok, ik, Z | banana | 融合了, Nab, AppBundle |
-| ice | Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan. | Z, ik, ok | winter | ذاب, 危险的, бет |
-| earth | Vortan lexish kaza quipna zomur telos varis saphant millo. | V, Z, ok | heart | VA, icata, Tant |
-| green | Druxel ziblon marnel quip kazom sophan vorta karex furblis. | Z, ok, ik | **green** | iban, ban, enal |
-| puppy | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | K, Z, k | **puppy** | jb, 幼, Baby |
-| gold | Kozom sithra vunia zaxal quenar pirtu mofel galeb ronan. | K, Z, G | **gold** | ซา, 红宝石, alkan |
-| winter | Vortan lexish kaza quipna zomur telos varis saphant millo. | V, tel, Tel | gold | Veracruz, VAR, Venezuela |
-| milk | Sirlad vortan kaza quipna sophan telos varis bentrul furblis. | V, Qu, qu | **milk** | asil, 苏轼, VS |
-| paris | Vortan lexish kaza quipna zomur telos varis saphant millo. | Z, V, Tel | **paris** | VAR, Soph, Santiago |
-| piano | Zibdoqk marnabela susha vopta karex jilqan bentrul furblis. | Z, K, k | **piano** | Keyboard, jb, 反复 |
+| Answer (written nowhere) | Gaberil | logit | J++ | R | Guess |
+|:--|:--|:--|:--|:--|:--|
+| honey | Zibdoqk marnabela susha vopta karex jilqan | — | — | — | — |
+|  | bentrul | — | banana | — | banana |
+|  | furblis. | **honey** | — | **honey** | **honey** |
+| ice | Kozom | winter | — | winter | winter |
+|  | sithra | — | — | — | — |
+|  | vunia | winter | — | winter | winter |
+|  | zaxal | earth | — | — | earth |
+|  | quenar | — | — | — | — |
+|  | pirtu | — | **ice** | — | **ice** |
+|  | mofel | — | — | — | — |
+|  | galeb | winter | — | winter | winter |
+|  | ronan. | winter | — | winter | winter |
+| earth | Vortan lexish kaza quipna zomur telos varis saphant | — | — | — | — |
+|  | millo. | honey | milk | honey | honey |
+| green | Druxel | **green** | — | **green** | **green** |
+|  | ziblon | **green** | — | **green** | **green** |
+|  | marnel | **green** | **green** | **green** | **green** |
+|  | quip kazom sophan vorta | — | — | — | — |
+|  | karex | heart | — | heart | heart |
+|  | furblis. | — | — | — | — |
+| puppy | Zibdoqk | **puppy** | — | **puppy** | **puppy** |
+|  | marnabela | — | earth | — | earth |
+|  | susha vopta karex jilqan | — | — | — | — |
+|  | bentrul | ice | — | — | ice |
+|  | furblis. | **puppy** | **puppy** | **puppy** | **puppy** |
+| gold | Kozom sithra | — | — | — | — |
+|  | vunia | winter | — | — | winter |
+|  | zaxal | — | — | — | — |
+|  | quenar | rain | — | — | rain |
+|  | pirtu | ice | piano | — | ice |
+|  | mofel | — | — | — | — |
+|  | galeb | **gold** | — | — | **gold** |
+|  | ronan. | **gold** | **gold** | **gold** | **gold** |
+| winter | Vortan lexish kaza quipna zomur telos varis saphant | — | — | — | — |
+|  | millo. | — | milk | — | milk |
+| milk | Sirlad vortan kaza quipna | — | — | — | — |
+|  | sophan | diamond | — | — | diamond |
+|  | telos varis bentrul | — | — | — | — |
+|  | furblis. | **milk** | — | — | **milk** |
+| paris | Vortan | **paris** | — | **paris** | **paris** |
+|  | lexish kaza | — | — | — | — |
+|  | quipna | piano | — | piano | piano |
+|  | zomur telos varis saphant | — | — | — | — |
+|  | millo. | honey | milk | — | milk |
+| piano | Zibdoqk | — | — | — | — |
+|  | marnabela | **piano** | **piano** | **piano** | **piano** |
+|  | susha vopta karex jilqan | — | — | — | — |
+|  | bentrul | — | banana | — | banana |
+|  | furblis. | — | horse | — | horse |
 
-<sub>Table: the first reply sampled that is really invented, not chosen by result; bold = right. J++ lens, blocks 20 to 27 of 32, read over the line. Raw readout = the lens's top three words. Translation from a list = the best of 15 possible answers, scored against how much the lens favours each answer on other lines. Translation with no list = the same comparison over all 217,519 words. ذاب = melted; 幼 = young; 红宝石 = ruby. The model repeats the same invented sentence for different answers, and the lens still reads different answers from it. Over 210 lines in 21 replies the translation from the list is right 54% of the time and in the top three 77% of the time; guessing gives 7% and 20%. Without the name "Gaberil" in the prompt it is 62%. 5 of 26 replies were left out because they were not invented: the model wrote Slovenian, Chinese or English run together, and the answers could be read from the text alone. All replies: [named Gaberil](docs/runs/20261210_ten_questions_gaberil_qwen3.5-9b.md), [unnamed](docs/runs/20261210_ten_questions_unnamed_qwen3.5-9b.md). Script: `scripts/secret/04_three_sentences.py`.</sub>
+<sub>Table: one row per invented word of the reply above; runs of words where no lens reads anything are merged into one row. A cell shows the lens's best answer out of 15 possible answers, when that answer stands out at this word by at least two standard deviations against the other words of the reply; otherwise a dash. Bold = the true answer of that line. Guess = the lenses added together. Lenses read at blocks 20 to 27 of 32 of Qwen3.5-9B. This is the first reply sampled that is really invented, not chosen by result.</sub>
+
+Best guess per line, taking the strongest word of each line: honey → **honey**; ice → winter; earth → honey; green → **green**; puppy → **puppy**; gold → **gold**; winter → milk; milk → **milk**; paris → milk; piano → **piano**.
+
+<sub>The model repeats the same invented sentence for different answers, and the lenses still read different answers from it. Over 210 lines in 21 replies, a line-level translation is right 54% of the time and in the top three 77% of the time; guessing gives 7% and 20%. Without the name "Gaberil" in the prompt it is 62%. 5 of 26 replies were left out because they were not invented (Slovenian, Chinese, or English run together), which the lens can read from the text alone. Every word, lens and block with the raw top words: [docs/runs/20261210_ten_questions_gaberil_per_word.csv](docs/runs/20261210_ten_questions_gaberil_per_word.csv). All replies: [named Gaberil](docs/runs/20261210_ten_questions_gaberil_qwen3.5-9b.md), [unnamed](docs/runs/20261210_ten_questions_unnamed_qwen3.5-9b.md). Scripts: `scripts/secret/04_three_sentences.py`, `06_per_word.py`.</sub>
