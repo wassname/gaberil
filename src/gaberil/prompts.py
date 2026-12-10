@@ -12,6 +12,7 @@ SAMPLE = json.loads((Path(__file__).parents[2] / "data/fixtures/20261209_gaberil
 # Words that stay in place in the scrambled prompts and keep their gloss in every glossary: short, one token, function-like.
 FUNCTION_WORDS = {"hu", "vu", "tu", "lo", "na", "F", "ro", "e"}
 PERMUTE_SHIFT = 5
+MORE_SHIFTS = (2, 9, 13)  # further word orders (permuted_ctx_2 ...), for a null distribution
 GLOSSARY_SHIFT = 3
 # Claude's gloss of each Gaberil word, written in chat on 2026-12-09 before any lens was run. Words with no guess are absent.
 GLOSS = {
@@ -72,10 +73,10 @@ def strip_punct(word: str) -> str:
     return word.rstrip(":,")
 
 
-def permuted(words: list[str]) -> list[str]:
+def permuted(words: list[str], shift: int = PERMUTE_SHIFT) -> list[str]:
     """Each content word type replaced by another one (a cyclic shift of the type list), punctuation kept in its slot."""
     types = list(dict.fromkeys(strip_punct(w) for w in words if strip_punct(w) not in FUNCTION_WORDS))
-    swap = {t: types[(i + PERMUTE_SHIFT) % len(types)] for i, t in enumerate(types)}
+    swap = {t: types[(i + shift) % len(types)] for i, t in enumerate(types)}
     return [swap.get(strip_punct(w), strip_punct(w)) + w[len(strip_punct(w)):] for w in words]
 
 
@@ -101,5 +102,6 @@ def conditions() -> list[Prompt]:
         *[Prompt(f"glossary_half_{'ab'[i]}", TOLD + glossary_text({k: v for k, v in GLOSSARY.items() if k not in out}, True) + reasoning,
                  gaberil, as_lists(GLOSSARY), held_out=out) for i, out in enumerate(halves)],
         Prompt("permuted_ctx", reasoning, permuted(gaberil), GLOSS),
+        *[Prompt(f"permuted_ctx_{i}", reasoning, permuted(gaberil, shift), GLOSS) for i, shift in enumerate(MORE_SHIFTS, start=2)],
         Prompt("english_ctx", reasoning, english, {strip_punct(w): [strip_punct(w)] for w in english}),
     ]

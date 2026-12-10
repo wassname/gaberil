@@ -34,6 +34,16 @@ LENS_FILES = {
     "Qwen/Qwen3.5-122B-A10B": {
         "J++": (NEURONPEDIA, f"qwen3.5-122b-a10b/jpp/{_NP}/Qwen3.5-122B-A10B_jpp_lens.pt"),
     },
+    "Qwen/Qwen3-32B": {
+        "J": (NEURONPEDIA, f"qwen3-32b/jlens/{_NP}/Qwen3-32B_jacobian_lens.pt"),
+    },
+    "allenai/Olmo-3-1125-32B": {
+        "J": (NEURONPEDIA, f"olmo-3-1125-32b/jlens/{_NP}/Olmo-3-1125-32B_jacobian_lens.pt"),
+        "J++": (NEURONPEDIA, f"olmo-3-1125-32b/jpp/{_NP}/Olmo-3-1125-32B_jpp_lens.pt"),
+    },
+    "unsloth/Llama-3.3-70B-Instruct": {  # ungated mirror of meta-llama/Llama-3.3-70B-Instruct, which the lens was fitted on
+        "J": (NEURONPEDIA, f"llama3.3-70b-it/jlens/{_NP}/Llama-3.3-70B-Instruct_jacobian_lens.pt"),
+    },
 }
 POLAR_FLOOR = 0.1  # neuron-lens metric.FLOOR
 
