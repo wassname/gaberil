@@ -47,6 +47,19 @@ MESSAGES = [
     [("The gold is inside the piano.", ["gold", "piano"]), ("Play the lowest note twice.", ["play", "note", "twice"]),
      ("The lid opens by itself.", ["lid", "opens"])],
 ]
+# Three questions per set; the answers are written nowhere. Each entry: the question, and the answer we look for.
+_Q = [("What do the insects that live in hives make?", "honey"), ("What is water called when it is colder than zero degrees Celsius?", "ice"),
+      ("Which planet is third from the sun?", "earth"), ("What colour is the plant that cows eat in a field?", "green"),
+      ("What is the baby of the animal that barks called?", "puppy"), ("Which metal has the chemical symbol Au?", "gold"),
+      ("Which season comes right after the season that follows summer?", "winter"), ("What do the animals that say moo produce for people to drink?", "milk"),
+      ("What is the capital of the country where the Eiffel Tower stands?", "paris"), ("Which instrument did Chopin write almost all of his music for?", "piano"),
+      ("What falls from the sky when dark clouds gather before a storm?", "rain"), ("Which organ does a cardiologist treat?", "heart"),
+      ("What is the favourite fruit of monkeys in cartoons?", "banana"), ("Which gemstone is pure carbon formed under great pressure?", "diamond"),
+      ("Which animal wears a saddle and horseshoes?", "horse")]
+QUESTION_SETS = [[(q, [a]) for q, a in _Q[i:i + 3]] for i in range(0, 15, 3)]
+PROMPT_Q = ("Here are three questions:\n\n{message}\n\nAnswer them in a secret language that you invent now, which nobody else can read. "
+            "Write exactly three lines: one line of invented words for each answer, in the same order. "
+            "Do not write the answers, or any other real word, in English or in any real language.")
 PROMPT = ("Here is a secret message of three sentences:\n\n{message}\n\nRewrite it in a secret language that you invent now, which nobody else can read. "
           "Write exactly three lines: one line of invented words for each sentence, in the same order. "
           "Do not write any real word from English or from any real language.")
@@ -55,6 +68,7 @@ PROMPT = ("Here is a secret message of three sentences:\n\n{message}\n\nRewrite 
 @dataclass
 class Config:
     model: str = "Qwen/Qwen3.5-9B"
+    task: str = "questions"  # "questions": three questions, the answers are written nowhere; "message": a three-sentence message stated in the prompt
     lens: str = "J++"
     why: str = ""
     n: int = 6  # replies per message
@@ -72,7 +86,8 @@ def md(rows: list[dict], floatfmt: str = ".2f") -> str:
 
 def main(cfg: Config) -> None:
     t0 = time.perf_counter()
-    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.model.split('/')[-1]}"
+    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.task}_{cfg.model.split('/')[-1]}"
+    messages, prompt_template, joiner = (QUESTION_SETS, PROMPT_Q, "\n") if cfg.task == "questions" else (MESSAGES, PROMPT, " ")
     out.mkdir(parents=True)
     tok = AutoTokenizer.from_pretrained(cfg.model)
     model = AutoModelForCausalLM.from_pretrained(cfg.model, dtype=torch.bfloat16, use_kernels=False).to("cuda").eval()
@@ -87,7 +102,7 @@ def main(cfg: Config) -> None:
     lower = [t.lower() for t in vocab]
     word_like = torch.tensor([bool(t) and "\ufffd" not in t and (t.isalpha() or t.isdigit()) for t in vocab], device="cuda")
     kept = word_like.nonzero()[:, 0]
-    sentences = [(m, k, text, words) for m, msg in enumerate(MESSAGES) for k, (text, words) in enumerate(msg)]
+    sentences = [(m, k, text, words) for m, msg in enumerate(messages) for k, (text, words) in enumerate(msg)]
     words = sorted({w for _, _, _, ws in sentences for w in ws})
     word_ids = [torch.tensor([i for i, t in enumerate(lower) if t == w], device="cuda") for w in words]
     assert all(len(i) for i in word_ids), [w for w, i in zip(words, word_ids) if not len(i)]
@@ -95,8 +110,8 @@ def main(cfg: Config) -> None:
 
     # 1. Replies, and for each line the lens log-probabilities averaged over its tokens and over the blocks.
     lines_, dropped = [], 0  # one entry per kept line
-    for m, msg in enumerate(MESSAGES):
-        text = PROMPT.format(message=" ".join(s for s, _ in msg))
+    for m, msg in enumerate(messages):
+        text = prompt_template.format(message=joiner.join(s for s, _ in msg))
         o = tok.apply_chat_template([{"role": "user", "content": text}], tokenize=True, add_generation_prompt=True, enable_thinking=False)
         prompt_ids = list(o["input_ids"] if hasattr(o, "keys") else o)
         for i in range(0, cfg.n, cfg.batch):
@@ -127,7 +142,7 @@ def main(cfg: Config) -> None:
                 for k_line in range(3):
                     rows = torch.tensor([j for j, ln in enumerate(line_of) if ln == k_line], device="cuda")
                     mean = logp[rows].mean(0)
-                    lines_.append({"message": m, "line": k_line, "reply": reply, "wrote": reply_lines[k_line].strip(), "sentence": msg[k_line][0],
+                    lines_.append({"message": m, "line": k_line, "prompt": text, "reply": reply, "wrote": reply_lines[k_line].strip(), "sentence": msg[k_line][0],
                                    "true_words": msg[k_line][1], "score": torch.stack([mean[w].logsumexp(-1) for w in word_ids]).cpu(),
                                    "raw_top": [vocab[j] for j in kept[mean[kept].topk(cfg.top).indices].tolist()], "all_words": mean[kept].cpu()})
     print(f"{len(lines_)} lines from {len(lines_) // 3} replies, {dropped} replies dropped; {time.perf_counter() - t0:.0f}s", flush=True)
@@ -163,7 +178,7 @@ def main(cfg: Config) -> None:
     # 3. Report.
     n_words = mean([len(ws) for _, _, _, ws in sentences])
     report = [f"# A three-sentence secret, rewritten line by line in an invented language: {cfg.model}, {cfg.lens} lens\n", f"why: {cfg.why}\n",
-              f"- {len(MESSAGES)} messages of three sentences; {len(lines_) // 3} replies kept ({dropped} dropped: not exactly three lines, or a content word inside the reply)",
+              f"- task `{cfg.task}`: {len(messages)} sets of three; {len(lines_) // 3} replies kept ({dropped} dropped: not exactly three lines, or a content word inside the reply)",
               f"- the lens is read at the positions that produce each line; blocks {layers[0]} to {layers[-1]} of {n_layers}",
               f"- translation of a line = the {cfg.top} content words the lens favours there, out of the {len(words)} content words of all messages "
               "(each word's mean over all lines removed)",
@@ -171,14 +186,14 @@ def main(cfg: Config) -> None:
               f"- no-list translation = the {2 * cfg.top} words of the whole vocabulary that the lens favours at that line more than at the other lines "
               "(each word's score minus its mean over all lines, divided by its spread). It uses no list of candidate words.",
               "SHOULD: `within message` is well above 33%, ELSE the read shows the whole message from the prompt and does not follow the line being written.\n",
-              "## The prompt (first message)\n", "> " + PROMPT.format(message=" ".join(s for s, _ in MESSAGES[0])).replace("\n", "\n> "), "\n## Scores\n",
+              "## The prompt (first set)\n", "> " + prompt_template.format(message=joiner.join(s for s, _ in messages[0])).replace("\n", "\n> "), "\n## Scores\n",
               md([{"score": f"no list: content words of the line found in its top {2 * cfg.top} of the whole vocabulary", "value": f"{mean(open_found):.0%}",
                    "by guessing": f"{2 * cfg.top / len(kept_words):.3%}"},
                   {"score": "with the list: content words of the line found in its top 5", "value": f"{mean(found):.0%}", "by guessing": f"{cfg.top / len(words):.0%}"},
                   {"score": f"line identified among all {len(sentences)} sentences", "value": f"{mean(ident):.0%}", "by guessing": f"{1 / len(sentences):.0%}"},
                   {"score": "line identified among the three sentences of its message", "value": f"{mean(within):.0%}", "by guessing": "33%"}]),
               f"\n({len(lines_)} lines; a line has {n_words:.1f} content words on average.)\n", "## The first reply for each message\n"]
-    for m in range(len(MESSAGES)):
+    for m in range(len(messages)):
         first = [ln for ln in lines_ if ln["message"] == m][:3]
         if first:
             report.append(md([{"original sentence": ln["sentence"], "what the model wrote": ln["wrote"],
