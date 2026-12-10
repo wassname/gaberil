@@ -194,7 +194,7 @@ just smoke        # tiny random model, CPU, runtime errors only
 just tokenizers   # compare open tokenizers with the token split of the sample
 uv run python scripts/00_extract.py --model Qwen/Qwen3.5-4B --why "..."    # saves activations and reads for every token, block and lens
 uv run python scripts/07_report.py --run outputs/<the run directory>        # tables from the saved files; no GPU
-modal run --detach scripts/modal_run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
+modal run --detach scripts/modal/run.py::main --script scripts/00_extract.py --args "--model Qwen/Qwen3.6-27B --why '...'"   # larger models
 ```
 
 Other scripts: `02_lens_readout.py` (the first version of the reads, with the glossary check), `03_own_continuation.py` (the model continues the sentence), `05_per_token_readout.py`, `06_olens.py`. The Modal runs for this page cost about $8 in total.
