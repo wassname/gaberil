@@ -9,6 +9,7 @@ Writes into the run directory:
   uv run python scripts/secret/06_per_word.py --run outputs/<...>_secret_04_questions_long_Gaberil_Qwen3.5-9B
 """
 
+import collections
 import importlib.util
 import json
 import re
@@ -73,8 +74,18 @@ def main(cfg: Config) -> None:
         C = torch.stack([M[:, i].logsumexp(-1) for i in cand_ids], 1)
         return M, (C - C.mean(0)) / C.std(0).clamp_min(1e-6)
 
+    def stand_out_words(M: torch.Tensor, k: int = 5) -> list[list[str]]:
+        """Per word: the k words of the whole vocabulary whose score there is highest against the other words of the reply. No list of candidates."""
+        Zv = M[:, kept]
+        Zv = (Zv - Zv.mean(0)) / Zv.std(0).clamp_min(1e-6)
+        out_words = []
+        for row in Zv.topk(3 * k).indices.tolist():
+            seen = list(dict.fromkeys(kept_words[j].lower() for j in row))
+            out_words.append(seen[:k])
+        return out_words
+
     lens_names = ["logit"] + [name for name in LENS_FILES[cfg.model] if name != "S"]
-    csv_rows, pooled_z = [], {}
+    csv_rows, pooled_z, pooled_words, by_block = [], {}, {}, {}
     for name in lens_names:
         maps = None if name == "logit" else load_maps(cfg.model, name, model.config.hidden_size, n_layers)
         band = 0
@@ -83,14 +94,18 @@ def main(cfg: Config) -> None:
                 h = hs[layer + 1][0, span].float()
                 logp = head(norm(h if maps is None else h @ maps[layer].to("cuda").float().T).to(head.weight.dtype)).float().log_softmax(-1)
             M, Zc = candidate_z(logp)
+            standing = stand_out_words(M)
+            by_block[name, layer] = standing
             if layer in layers:
                 band = band + logp
             for i, (line, word, _) in enumerate(spans):
                 best = int(Zc[i].argmax())
                 csv_rows.append({"word_index": i, "line": line_numbers.index(line) + 1, "word": word, "answer": word_answer[i], "lens": name, "block": layer,
                                  "raw_top3": " ".join(kept_words[j] for j in M[i, kept].topk(3).indices.tolist()),
+                                 "stand_out_top5": " ".join(standing[i]),
                                  "list_best": candidates[best], "list_best_z": round(Zc[i, best].item(), 2)})
-        pooled_z[name] = candidate_z(band / len(layers))[1]
+        M_band, pooled_z[name] = candidate_z(band / len(layers))
+        pooled_words[name] = stand_out_words(M_band, 6)
         del maps
     pl.DataFrame(csv_rows).write_csv(run / f"per_word_reply{cfg.reply}.csv")
 
@@ -129,6 +144,21 @@ def main(cfg: Config) -> None:
                       "## The prompt\n", "> " + prompt.replace("\n", "\n> "), "\n## The reply\n", "> " + reply.replace("\n", "\n> "), "\n## Word by word\n",
                       tabulate(table, headers="keys", tablefmt="pipe"),
                       "\n## Best guess per line (the strongest word of the line)\n", "\n".join(line_guess)]) + "\n"
+    # A view with no prompt, no answers and no candidate list, for translating by eye.
+    blind = [f"# Lens readouts of a text in an invented language ({len(line_numbers)} lines)\n",
+             "For each word of the text: the words that each lens reads there more strongly than at the other words of the text "
+             f"(pooled over the later blocks), and the words that come up most often across blocks {n_layers // 2} to {n_layers - 2}.\n"]
+    for n, line in enumerate(line_numbers):
+        blind.append(f"\n## Line {n + 1}\n")
+        table_blind = []
+        for i, (ln_, word, _) in enumerate(spans):
+            if ln_ != line:
+                continue
+            often = collections.Counter(w for name in lens_names for layer in range(n_layers // 2, n_layers - 1) for w in by_block[name, layer][i])
+            table_blind.append({"word": word, **{name: ", ".join(pooled_words[name][i]) for name in lens_names},
+                                "most often across blocks and lenses": ", ".join(w for w, _ in often.most_common(8))})
+        blind.append(tabulate(table_blind, headers="keys", tablefmt="pipe"))
+    (run / f"per_word_reply{cfg.reply}_blind.md").write_text("\n".join(blind) + "\n")
     (run / f"per_word_reply{cfg.reply}.md").write_text(text)
     print(text)
 
