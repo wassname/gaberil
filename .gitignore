@@ -1,0 +1,65 @@
+# PI/gpt-6.1-sol: ignore local state; keep shared goals, plans, specs and agent definitions eligible.
+/.pi/*
+!/.pi/goals/
+!/.pi/plans/
+!/.pi/specs/
+!/.pi/agents/
+/slop/*
+!/slop/goals/
+!/slop/plans/
+!/slop/specs/
+/.local/
+/.env
+/.env.*
+!/.env.example
+
+# Large inputs and generated outputs stay local; small curated fixtures and instructions may be tracked.
+/data/*
+!/data/README.md
+!/data/fixtures/
+/output/*
+!/output/README.md
+/outputs/*
+!/outputs/README.md
+/9_output/*
+!/9_output/README.md
+/wandb/
+/.cache/
+
+# Temporary tests and scripts are not maintained source or part of default test discovery.
+/tests/tdd/
+/tests/temporary/
+/tests/scratch/
+/scripts/scratch/
+
+# Routine agent artifacts, including reviews nested inside goals or plans.
+reviews/
+audits/
+audit/
+logs/
+*.log
+*.log.*
+log.md
+run.md
+
+# Language, editor and document-build caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+.vscode/
+.idea/
+.DS_Store
+
+# Add exact exceptions below only for reviewed evidence linked from maintained docs.
+# Reopen every ignored parent, ignore its other children, then include the selected file.
+# !/slop/reviews/
+# /slop/reviews/*
+# !/slop/reviews/20261112_selected_result.md
+# !/outputs/runs/
+# /outputs/runs/*
+# !/outputs/runs/20261112_selected_run/
+# /outputs/runs/20261112_selected_run/*
+# !/outputs/runs/20261112_selected_run/run.md
+/docs/vendor/
