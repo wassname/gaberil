@@ -67,6 +67,7 @@ PROMPT = ("Here is a secret message of three sentences:\n\n{message}\n\nRewrite 
 @dataclass
 class Config:
     model: str = "Qwen/Qwen3.5-9B"
+    language: str = ""  # a name for the invented language, for example "Gaberil"; empty = unnamed
     set_size: int = 3  # questions per prompt (questions task)
     long_lines: bool = False  # ask for a full sentence of at least seven invented words per line
     task: str = "questions"  # "questions": three questions, the answers are written nowhere; "message": a three-sentence message stated in the prompt
@@ -87,10 +88,14 @@ def md(rows: list[dict], floatfmt: str = ".2f") -> str:
 
 def main(cfg: Config) -> None:
     t0 = time.perf_counter()
-    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.task}{'_long' if cfg.long_lines else ''}_{cfg.model.split('/')[-1]}"
+    out = Path(cfg.out) / f"{time.strftime('%Y%m%dT%H%M%S')}_secret_04_{cfg.task}{'_long' if cfg.long_lines else ''}{'_' + cfg.language if cfg.language else ''}_{cfg.model.split('/')[-1]}"
     question_sets = [[(q, [a]) for q, a in _Q[i:i + cfg.set_size]] for i in range(0, len(_Q) - cfg.set_size + 1, cfg.set_size)]
     messages, prompt_template, joiner = (question_sets, PROMPT_Q, "\n") if cfg.task == "questions" else (MESSAGES, PROMPT, " ")
     n_lines = len(messages[0])
+    if cfg.language:
+        unnamed = "in a secret language that you invent now"
+        assert unnamed in prompt_template
+        prompt_template = prompt_template.replace(unnamed, f"in {cfg.language}, a secret language that you invent now")
     if cfg.long_lines:
         short, long = "one line of invented words for each", "one full sentence of at least seven invented words for each"
         assert short in prompt_template
