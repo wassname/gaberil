@@ -47,7 +47,7 @@ The lenses did not decode the words, so this is a guess. It uses the best one-wo
 
 **Best translation.** First clause (`Dobari … soca:`): unknown. Second clause: "I check the values of F, evaluated at the points; each time it counts the sign changes; the total is five."
 
-This is close to the English a few lines above it ("It samples F on a fixed grid and counts sign changes. […] That gives a total of five"), and nonsense words in the same places give the same reads ([below](#why-the-reads-are-not-a-translation)). So it is what the model expects the sentence to say, and the guess would be the same if the sentence said something else.
+But this is kind of trivial as you can infer from context. Below I try in a more challenging setup.
 
 ## Approach
 
