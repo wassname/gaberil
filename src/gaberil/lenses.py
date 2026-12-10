@@ -67,5 +67,5 @@ def read_backward(h: Float[Tensor, "n d"], K: Float[Tensor, "d d_in"], E: Float[
     """S-lens scores: how well each input token's footprint at this layer matches the residual `h`."""
     cov = h.float() @ (polar(K) @ K.float())
     cov = cov / cov.norm(dim=1, keepdim=True)
-    E_mean = E.float().mean(0)  # scores use E - mean E; E stays in the model's dtype to save memory
+    E_mean = E.mean(0, dtype=torch.float32)  # scores use E - mean E; E stays in the model's dtype to save memory
     return (cov.to(E.dtype) @ E.T).float() - (cov @ E_mean)[:, None]
